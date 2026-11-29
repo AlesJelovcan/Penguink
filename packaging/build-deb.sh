@@ -61,7 +61,7 @@ Replaces: penbridge
 Depends: python3 (>= 3.10), python3-aiohttp, python3-evdev, python3-pil, python3-gi,
  gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-pipewire,
  gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, xdg-desktop-portal, libx11-6, libxrandr2,
- python3-pyqt6, qt6-svg-plugins, python3-qrcode
+ python3-pyqt6, qt6-svg-plugins | libqt6svg6, python3-qrcode
 Recommends: python3-numpy, libnotify-bin, openssl, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly,
  mesa-va-drivers
 Suggests: adb
