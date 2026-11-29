@@ -39,7 +39,7 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from evdev import UInput, AbsInfo, ecodes as e
 
-__version__ = "0.4.3"
+__version__ = "0.4.4"
 HERE = Path(__file__).resolve().parent
 if (HERE / "vendor").is_dir():  # the .deb bundles libraries Ubuntu doesn't package (mss)
     sys.path.insert(0, str(HERE / "vendor"))
@@ -757,13 +757,30 @@ def detect_geometry(args):
         return (0, 0, w, h), region, False, []
 
 
+def route_metrics():
+    """interface -> lowest metric of its routes in the main table (/proc/net/route). VPNs like
+    NordVPN and wg-quick route through their own table, so the main table still ranks the
+    physical links the way the kernel picks them for LAN traffic."""
+    best = {}
+    try:
+        for line in Path("/proc/net/route").read_text().splitlines()[1:]:
+            f = line.split()
+            if len(f) > 6:
+                best[f[0]] = min(best.get(f[0], 1 << 31), int(f[6]))
+    except (OSError, ValueError):
+        pass
+    return best
+
+
 def lan_ips():
-    """IPv4 addresses of the physical interfaces, Wi-Fi first, then wired. VPN tunnels
-    (tun, wg, ppp, tailscale...), docker and VM bridges have no /sys/class/net/*/device,
-    so they are skipped, and the address stays the same with a VPN connected. Falls back
-    to the default-route address when no physical interface has one."""
+    """IPv4 addresses of the physical interfaces, in the order the kernel prefers them (lowest
+    route metric first, so a PC on both Ethernet and Wi-Fi offers the Ethernet address: the
+    tablet's packets then come in on the same link the replies leave on). VPN tunnels (tun,
+    wg, ppp, tailscale...), docker and VM bridges have no /sys/class/net/*/device, so they are
+    skipped, and the address stays the same with a VPN connected. Falls back to the
+    default-route address when no physical interface has one."""
     import fcntl
-    found = []
+    found, metric = [], route_metrics()
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         for _, name in socket.if_nameindex():
@@ -777,7 +794,7 @@ def lan_ips():
                 ip = socket.inet_ntoa(fcntl.ioctl(s.fileno(), 0x8915, req)[20:24])  # SIOCGIFADDR
             except OSError:
                 continue
-            found.append((0 if (sys_dir / "wireless").exists() else 1, name, ip))
+            found.append((metric.get(name, 1 << 31), name, ip))
         if not found:
             s.connect(("10.255.255.255", 1))
             found.append((0, "", s.getsockname()[0]))
