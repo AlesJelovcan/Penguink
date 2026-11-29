@@ -1,0 +1,76 @@
+#!/bin/sh
+# Penguink launcher.
+#   penguink                 start in the background (run it again to stop)
+#   penguink --stop          stop it
+#   penguink -f [flags]      run in this terminal and show the log
+#   penguink [flags]         (re)start with server flags, e.g. --choose-screen or --inflight 3
+# Flags you always want go in ~/.config/penguink/args (one line, e.g. "--inflight 3").
+set -u
+LIB="${PENGUINK_LIB:-/usr/lib/penguink}"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+PIDF="$RUN/penguink.pid"
+LOG="$RUN/penguink.log"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/penguink"
+OLD="${XDG_CONFIG_HOME:-$HOME/.config}/penbridge"   # the old name: keep its settings
+[ -d "$OLD" ] && [ ! -e "$CONF" ] && mv "$OLD" "$CONF"
+ARGS="$(cat "$CONF/args" 2>/dev/null || true)"
+
+note() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a penguink -i penguink "Penguink" "$1"
+  fi
+  echo "penguink: $1"
+}
+running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+stop() { if running; then kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF"; return 0; fi; rm -f "$PIDF"; return 1; }
+
+case "${1:-}" in
+  --stop)
+    stop && note "Stopped" || echo "penguink: not running"
+    exit 0 ;;
+  -f|--foreground)
+    shift
+    stop || true
+    # shellcheck disable=SC2086
+    exec python3 "$LIB/server.py" $ARGS "$@" ;;
+  -h|--help)
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+    echo; python3 "$LIB/server.py" --help | sed -n '/^options:/,$p'
+    exit 0 ;;
+esac
+
+# plain click on the icon while running = stop; with flags = restart with those flags
+if running; then
+  stop
+  if [ $# -eq 0 ]; then note "Stopped"; exit 0; fi
+  sleep 0.5
+fi
+
+mkdir -p "$CONF"
+# shellcheck disable=SC2086
+nohup python3 "$LIB/server.py" $ARGS "$@" >"$LOG" 2>&1 &
+echo $! >"$PIDF"
+
+# wait for it to come up (on Wayland the screen-share dialog may be open meanwhile)
+i=0
+while [ $i -lt 40 ]; do
+  sleep 0.25
+  if ! running; then
+    note "Failed to start: $(tail -n 3 "$LOG" | tr '\n' ' ')"
+    rm -f "$PIDF"
+    exit 1
+  fi
+  grep -q "Wi-Fi:" "$LOG" 2>/dev/null && break
+  i=$((i + 1))
+done
+
+URLS="$(sed -n 's/^ *Wi-Fi: *//p' "$LOG" | tr '\n' ' ')"
+USB=""
+if command -v adb >/dev/null 2>&1 && adb reverse tcp:8765 tcp:8765 >/dev/null 2>&1; then
+  USB="  |  USB: http://localhost:8765"
+fi
+if [ -n "$URLS" ]; then
+  note "Running - open on the tablet: ${URLS}${USB}  (click the icon again to stop)"
+else
+  note "Starting - choose the screen to share in the dialog. Log: $LOG"
+fi

@@ -1,0 +1,4 @@
+# Penguink creates a virtual pen tablet, mouse and keyboard through /dev/uinput.
+# "uaccess" gives the user logged in at the screen access without any group change or re-login;
+# the input group stays as a fallback for sessions without logind (e.g. over ssh).
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

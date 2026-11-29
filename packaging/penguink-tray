@@ -1,0 +1,5 @@
+#!/bin/sh
+# Penguink tray icon: starts the server and shows its state next to the clock.
+#   penguink-tray [server flags]   start (or restart with flags), e.g. --choose-screen
+#   penguink-tray --stop | --quit
+exec python3 "${PENGUINK_LIB:-/usr/lib/penguink}/tray.py" "$@"

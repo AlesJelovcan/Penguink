@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Penguink">
+<meta name="theme-color" content="#0b0b0c">
+<title>Penguink</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root{--accent:#0a84ff;--green:#34c759;--orange:#ff9f0a;--red:#ff453a;--text:#f5f5f7;--muted:#98989f;
+    --glass:rgba(28,28,30,.72);--glass-solid:rgba(28,28,30,.94);--hair:rgba(255,255,255,.10);--fill:rgba(118,118,128,.24);
+    --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,system-ui,sans-serif}
+  html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;overscroll-behavior:none;font-family:var(--font);color:var(--text);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  button{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
+  .glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+    border:.5px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.2)}
+  svg.i{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+  /* ---------- top bar */
+  #hud{position:fixed;top:calc(var(--sat) + 10px);right:calc(var(--sar) + 12px);z-index:5;display:flex;gap:4px;align-items:center;
+    padding:5px;border-radius:999px}
+  .ib{width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:var(--text);display:grid;place-items:center;padding:0;
+    transition:background .15s,transform .1s}
+  .ib:active{transform:scale(.92);background:rgba(255,255,255,.14)}
+  .ib.on{background:var(--accent)}
+  .ib.hide{display:none}
+  #connBtn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:0;border-radius:999px;background:transparent;
+    color:var(--muted);font:500 14px var(--font)}
+  #conn:empty{display:none}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--red);display:inline-block;flex:none;box-shadow:0 0 0 3px rgba(255,69,58,.18)}
+  .dot.ok{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.18)}
+  .dot.slow{background:var(--orange);box-shadow:0 0 0 3px rgba(255,159,10,.18)}
+  .seg{display:inline-flex;background:var(--fill);border-radius:999px;padding:2px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--text);font:600 14px var(--font);padding:7px 14px;border-radius:999px;transition:background .2s}
+  .seg button.on{background:#636366;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  #tgl button.on{background:var(--accent)}
+
+  /* ---------- toast */
+  #toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.92);z-index:7;pointer-events:none;
+    font:600 19px var(--font);padding:14px 26px;border-radius:16px;opacity:0;transition:opacity .2s,transform .2s}
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+  /* ---------- floating button bar (docks to an edge; vertical on left/right, horizontal on top/bottom) */
+  #pad{--bs:52px;position:fixed;z-index:4;display:none;padding:6px;gap:4px;align-items:center;
+    border-radius:calc(var(--bs) * .3 + 8px);touch-action:none;pointer-events:none}   /* touches go to the canvas, which hit-tests the buttons */
+  #pad.show{display:flex}
+  #pad.v{flex-direction:column}
+  #pad.h{flex-direction:row}
+  #pad.placed:not(.dragging){transition:left .32s cubic-bezier(.2,.9,.25,1.15),top .32s cubic-bezier(.2,.9,.25,1.15)}
+  #pad.dragging{box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  #padGrip,#padTools,#pad.editing #padBtns{pointer-events:auto}
+  #padGrip{display:grid;place-items:center;cursor:grab;flex:none}
+  #padGrip::before{content:"";border-radius:3px;background:rgba(255,255,255,.4)}
+  #pad.v #padGrip{align-self:stretch;height:18px}
+  #pad.v #padGrip::before{width:34px;height:5px}
+  #pad.h #padGrip{align-self:stretch;width:18px}
+  #pad.h #padGrip::before{width:5px;height:34px}
+  #padBtns{display:grid;gap:6px}
+  #pad.v #padBtns{grid-auto-flow:row}
+  #pad.h #padBtns{grid-auto-flow:column;grid-auto-columns:auto}
+  .pbtn{position:relative;min-width:var(--bs);height:var(--bs);padding:0 calc(var(--bs) * .16);box-sizing:border-box;display:flex;
+    align-items:center;justify-content:center;background:rgba(255,255,255,.09);border-radius:calc(var(--bs) * .3);white-space:nowrap;
+    font:600 calc(var(--bs) * .28) var(--font);letter-spacing:-.01em;color:var(--text);transition:background .12s,transform .12s}
+  .pbtn::after{content:"";position:absolute;top:calc(var(--bs) * .1);right:calc(var(--bs) * .1);width:calc(var(--bs) * .1);
+    height:calc(var(--bs) * .1);border-radius:50%}
+  .pbtn.hold::after{background:rgba(255,255,255,.55)}
+  .pbtn.toggle::after{border:1.5px solid rgba(255,255,255,.55);box-sizing:border-box}
+  .pbtn.stroke::after{top:auto;right:auto;bottom:calc(var(--bs) * .09);left:50%;transform:translateX(-50%);width:calc(var(--bs) * .28);
+    height:3px;border-radius:2px;background:rgba(255,255,255,.45)}
+  .pbtn.on{background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 4px 14px rgba(10,132,255,.45)}
+  .pbtn.on::after{background:#fff;border-color:#fff}
+  .pbtn.flash{background:rgba(255,255,255,.32);transform:scale(.94)}
+  #pad.editing .pbtn{animation:jiggle .28s ease-in-out infinite alternate;background:rgba(255,255,255,.14)}
+  #pad.editing .pbtn:nth-child(2n){animation-delay:-.14s}
+  @keyframes jiggle{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+  #padTools:empty{display:none}
+  #padTools div{width:calc(var(--bs) * .62);height:calc(var(--bs) * .62);border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+  #padTools svg.i{width:calc(var(--bs) * .34);height:calc(var(--bs) * .34)}
+
+  /* edit-mode toolbar */
+  #padEdit{position:fixed;left:50%;bottom:calc(var(--sab) + 18px);transform:translateX(-50%);z-index:6;display:none;align-items:center;
+    gap:8px;padding:8px 8px 8px 18px;border-radius:999px;font:500 15px var(--font);white-space:nowrap}
+  #padEdit.top{bottom:auto;top:calc(var(--sat) + 66px)}
+  #padEdit.show{display:flex}
+  #padEdit .hint{color:var(--muted);margin-right:6px}
+  .chip{border:0;background:var(--fill);color:var(--text);font:600 15px var(--font);height:38px;padding:0 16px;border-radius:999px}
+  .chip:active{transform:scale(.95)}
+  .chip.primary{background:var(--accent)}
+  .stepper{display:inline-flex;background:var(--fill);border-radius:999px}
+  .stepper button{border:0;background:transparent;color:var(--text);height:38px;min-width:44px;font-weight:600;border-radius:999px}
+  .stepper button:first-child{font-size:13px}
+  .stepper button:last-child{font-size:19px}
+
+  /* ---------- settings popover */
+  #panel{display:none;position:fixed;top:calc(var(--sat) + 64px);right:calc(var(--sar) + 12px);z-index:6;
+    width:min(380px,calc(100vw - 24px));max-height:calc(100vh - var(--sat) - var(--sab) - 80px);overflow-y:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;
+    padding:6px 16px 18px;border-radius:22px;background:var(--glass-solid);font:16px var(--font);
+    transform-origin:top right}
+  #panel.open{display:block;animation:pop .22s cubic-bezier(.2,.9,.3,1.1)}
+  @keyframes pop{from{opacity:0;transform:scale(.94) translateY(-6px)}to{opacity:1;transform:none}}
+  .phead{display:flex;align-items:center;justify-content:space-between;padding:8px 0 2px}
+  .phead h2{font:700 22px var(--font);margin:0;letter-spacing:-.02em}
+  .phead .ib{background:var(--fill);width:32px;height:32px}
+  .phead .ib svg{width:16px;height:16px}
+  #panel h3{font:500 13px var(--font);color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:20px 14px 7px}
+  .group{background:rgba(255,255,255,.06);border-radius:14px;overflow:hidden}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 14px;box-sizing:border-box;
+    position:relative;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+  .row + .row::before{content:"";position:absolute;top:0;left:14px;right:0;height:.5px;background:var(--hair)}
+  .row .sub{display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .row.col{flex-direction:column;align-items:stretch;gap:2px;padding-top:10px;padding-bottom:8px}
+  .row.col .top{display:flex;justify-content:space-between;align-items:baseline}
+  .row .val{color:var(--muted);font-size:14px}
+  .row.link{color:var(--accent)}
+  .ends{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+  .ends input{flex:1}
+  .foot{font-size:13px;color:var(--muted);line-height:1.4;padding:7px 14px 0}
+  #panel select{-webkit-appearance:none;appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;
+    text-align:right;text-align-last:right;max-width:58%;padding:6px 18px 6px 0;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3' fill='none' stroke='%2398989f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right center;background-size:9px 14px}
+  #panel select option{background:#2c2c2e;color:#fff}
+  /* iOS-style switch */
+  .sw{position:relative;flex:none;width:51px;height:31px}
+  .sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+  .sw span{position:absolute;inset:0;border-radius:16px;background:rgba(120,120,128,.36);transition:background .2s;pointer-events:none}
+  .sw span::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+    box-shadow:0 3px 8px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.3,.9,.4,1.2)}
+  .sw input:checked + span{background:var(--green)}
+  .sw input:checked + span::before{transform:translateX(20px)}
+  /* sliders */
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;
+    background:linear-gradient(to right,var(--accent) var(--p,50%),rgba(255,255,255,.16) var(--p,50%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.16)}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
+  input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+
+  /* quick toggles (Control Center style) */
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+  .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 12px;border-radius:16px;
+    background:rgba(255,255,255,.07);cursor:pointer;transition:background .18s,transform .1s}
+  .tile:active{transform:scale(.96)}
+  .tile input{position:absolute;opacity:0;pointer-events:none}
+  .tile i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);margin-bottom:6px;
+    transition:background .18s}
+  .tile i svg.i{width:19px;height:19px}
+  .tile b{font:600 14px var(--font);line-height:1.2}
+  .tile small{font-size:12.5px;color:var(--muted)}
+  .tile.on{background:rgba(255,255,255,.92);color:#111}
+  .tile.on i{background:var(--accent);color:#fff}
+  .tile.on small{color:#555}
+  .tile.off-dim{opacity:.45}
+  /* ---------- button editor sheet */
+  #bed{display:none;position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);align-items:center;justify-content:center;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  #bed.open{display:flex}
+  #bed .box{width:min(460px,92vw);max-height:90vh;overflow-y:auto;touch-action:pan-y;box-sizing:border-box;background:var(--glass-solid);
+    border-radius:24px;padding:20px;font:16px var(--font);animation:pop .22s cubic-bezier(.2,.9,.3,1.1)}
+  #bed h2{font:700 20px var(--font);margin:0 0 14px;text-align:center}
+  #bed label.f{display:block;font-size:13px;color:var(--muted);margin:12px 4px 6px}
+  #bed input{width:100%;box-sizing:border-box;font:17px var(--font);background:var(--fill);color:var(--text);border:0;border-radius:12px;
+    padding:12px 14px;outline:none;-webkit-user-select:text;user-select:text}
+  #bed input:focus{box-shadow:0 0 0 2px var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chips button{border:0;background:rgba(255,255,255,.08);color:var(--text);font:500 14px var(--font);padding:7px 12px;border-radius:999px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modes button{border:0;text-align:left;background:rgba(255,255,255,.07);color:var(--text);border-radius:14px;padding:11px 13px;
+    box-shadow:0 0 0 1.5px transparent inset;transition:background .15s,box-shadow .15s}
+  .modes button b{display:block;font:600 15px var(--font)}
+  .modes button span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .modes button.on{background:rgba(10,132,255,.18);box-shadow:0 0 0 1.5px var(--accent) inset}
+  #bedErr{color:var(--red);font-size:14px;min-height:0;margin-top:10px}
+  #bedErr:empty{display:none}
+  #bed details{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.45}
+  #bed summary{cursor:pointer;color:var(--accent);font-size:14px}
+  .bfoot{display:flex;align-items:center;gap:8px;margin-top:18px}
+  .bfoot .grow{flex:1}
+  .bfoot .chip.danger{color:var(--red)}
+  #bed .ib{background:var(--fill)}
+
+  #dbg{position:fixed;left:calc(var(--sal) + 8px);bottom:calc(var(--sab) + 8px);z-index:8;display:none;font:12px ui-monospace,monospace;color:#9f9;
+    background:#000c;padding:6px 8px;border-radius:10px;white-space:pre;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<canvas id="ink"></canvas>
+<div id="hud" class="glass">
+  <button id="connBtn" title="Connection"><span class="dot" id="dot"></span><span id="conn">Connecting…</span></button>
+  <div class="seg" id="tgl" title="What two fingers move"><button id="tglApp" class="on">App</button><button id="tglView">View</button></div>
+  <button class="ib hide" id="rst" title="Reset view"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></button>
+  <button class="ib" id="padTgl" title="Buttons"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+  <button class="ib" id="fsb" title="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
+  <button class="ib" id="menu" title="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle cx="15" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/></svg></button>
+</div>
+<div id="toast" class="glass"></div>
+<div id="dbg"></div>
+<div id="pad" class="glass v"><div id="padGrip" title="Drag to any edge"></div><div id="padBtns"></div><div id="padTools"></div></div>
+<div id="padEdit" class="glass">
+  <span class="hint">Tap a button to change it</span>
+  <button class="chip" id="edAdd">＋ Add</button>
+  <div class="stepper" title="Button size"><button id="edSmaller">A</button><button id="edBigger">A</button></div>
+  <button class="chip" id="edLines"></button>
+  <button class="chip" id="edReset">Reset</button>
+  <button class="chip primary" id="edDone">Done</button>
+</div>
+<div id="bed"><div class="box">
+  <h2 id="bedTitle">Edit button</h2>
+  <label class="f" for="bedLabel">Name</label>
+  <input id="bedLabel" maxlength="14" placeholder="Undo">
+  <label class="f" for="bedKeys">Shortcut</label>
+  <input id="bedKeys" placeholder="ctrl+shift+z" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+  <div class="chips" id="bedChips"></div>
+  <label class="f">When pressed</label>
+  <div class="modes" id="bedModes">
+    <button data-mode="tap"><b>Tap</b><span>Press and release once</span></button>
+    <button data-mode="hold"><b>Hold</b><span>Held while your finger stays on it</span></button>
+    <button data-mode="toggle"><b>Toggle</b><span>Tap on, tap again off</span></button>
+    <button data-mode="stroke"><b>Next stroke</b><span>Held until the pen lifts</span></button>
+  </div>
+  <div id="bedErr"></div>
+  <details><summary>Key names you can use</summary>
+  Join keys with +. a–z 0–9 f1–f12 ctrl shift alt altgr super space tab enter esc backspace
+  delete insert home end pageup pagedown up down left right minus equal [ ] ; ' , . / \ ` num0–num9 numplus numminus
+  numstar numslash numdot numenter. Letters follow your desktop layout; symbols use US key positions.</details>
+  <div class="bfoot">
+    <button class="ib" id="bedLeft" title="Move earlier"></button><button class="ib" id="bedRight" title="Move later"></button>
+    <button class="chip danger" id="bedDel">Delete</button>
+    <span class="grow"></span>
+    <button class="chip" id="bedCancel">Cancel</button><button class="chip primary" id="bedSave">Save</button>
+  </div>
+</div></div>
+<div id="panel" class="glass">
+  <div class="phead"><h2>Settings</h2><button class="ib" id="panelClose" title="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tiles" id="tiles">
+    <label class="tile" title="Shows your stroke before the screen catches up"><input type="checkbox" id="optInk" checked><i><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></i><b>Instant ink</b><small></small></label>
+    <label class="tile" title="Off: just a tablet, no picture"><input type="checkbox" id="optStream" checked><i><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg></i><b>My screen</b><small></small></label>
+    <label class="tile" title="Off sends still pictures (JPEG)"><input type="checkbox" id="optVideo" checked><i><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></i><b>Smooth video</b><small></small></label>
+    <label class="tile"><input type="checkbox" id="optPad"><i><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></i><b>Buttons</b><small></small></label>
+    <label class="tile" title="Fingers draw like the pen"><input type="checkbox" id="tileDraw"><i><svg class="i" viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10V4.5a1.5 1.5 0 0 1 3 0V11M15 10.5V6a1.5 1.5 0 0 1 3 0v7.5a6.5 6.5 0 0 1-6.5 6.5h-.5a6 6 0 0 1-5-2.7L3.8 14a1.5 1.5 0 0 1 2.4-1.8L9 15V8a1.5 1.5 0 0 1 3 0"/></svg></i><b>Finger drawing</b><small></small></label>
+  </div>
+  <h3>Connection</h3>
+  <div class="group"><div class="row"><span><span id="connTitle">Connecting…</span><span class="sub" id="stat"></span></span><span class="dot" id="dot2"></span></div></div>
+
+  <h3>Pen</h3>
+  <div class="group">
+    <div class="row col"><div class="top"><span>Pressure</span></div>
+      <div class="ends">Soft<input type="range" id="optCurve" min="0.4" max="2.5" step="0.05" value="1">Firm</div></div>
+    <div class="row col"><div class="top"><span>Smoothing</span></div>
+      <div class="ends">Off<input type="range" id="optSmooth" min="0" max="1" step="0.05" value="0.25">Max</div></div>
+  </div>
+
+  <h3>Fingers</h3>
+  <div class="group">
+    <label class="row"><span>Two fingers</span><select id="optFinger">
+      <option value="gesture">Move &amp; zoom the app</option>
+      <option value="view">Move &amp; zoom this view</option>
+      <option value="native">Touch (apps with pinch)</option>
+      <option value="draw">Draw like the pen</option>
+      <option value="ignore">Do nothing</option>
+    </select></label>
+    <label class="row"><span>App</span><select id="optApp">
+      <option value="blender">Blender</option>
+      <option value="krita">Krita</option>
+      <option value="gimp">GIMP / Inkscape</option>
+      <option value="scroll">Other (scroll)</option>
+    </select></label>
+    <div class="row col"><div class="top"><span>Pan speed</span></div>
+      <div class="ends">Slow<input type="range" id="optSpeed" min="0.3" max="3" step="0.1" value="1">Fast</div></div>
+  </div>
+  <div class="foot">Tap with two fingers to undo, three to redo. The App / View switch at the top chooses whether fingers move the app or this view (pinch, drag, twist to rotate).</div>
+
+  <h3>Buttons</h3>
+  <div class="group">
+    <div class="row col"><div class="top"><span>Size</span><span class="val" id="sizeVal"></span></div>
+      <div class="ends"><span style="font-size:11px">A</span><input type="range" id="optBtnSize" min="36" max="96" step="2" value="52"><span style="font-size:19px">A</span></div></div>
+    <div class="row"><span id="linesLbl">Columns</span><div class="seg" id="optLines"><button>1</button><button>2</button><button>3</button><button>4</button></div></div>
+    <button class="row link" id="optEditBtns">Edit buttons…</button>
+  </div>
+  <div class="foot">Drag the handle to any edge of the screen: on the sides the bar stands up, at the top or bottom it lies down.</div>
+
+  <h3>Screen</h3>
+  <div class="group">
+    <div class="row col"><div class="top"><span>Sharpness</span><span class="val" id="resVal"></span></div>
+      <div class="ends">Fast<input type="range" id="optRes" min="0.3" max="1" step="0.05" value="0.75">Sharp</div></div>
+    <label class="row"><span>Video quality</span><select id="optKbps">
+      <option value="0">Automatic</option>
+      <option value="3000">3 Mbit/s · weak Wi-Fi</option>
+      <option value="6000">6 Mbit/s</option>
+      <option value="10000">10 Mbit/s</option>
+      <option value="15000">15 Mbit/s</option>
+      <option value="25000">25 Mbit/s</option>
+      <option value="40000">40 Mbit/s · sharpest</option>
+    </select></label>
+  </div>
+
+  <h3>Help</h3>
+  <div class="group">
+    <label class="row"><span>Show input details<span class="sub">What the browser reports from pen and fingers</span></span>
+      <span class="sw"><input type="checkbox" id="optDebug"><span></span></span></label>
+  </div>
+  <div class="foot" id="fsTip">Full screen keeps closing? Add this page to your Home Screen (Share → Add to Home Screen) and open it from there. On iPad, Guided Access (Settings → Accessibility) blocks edge swipes completely.</div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const scr = $("screen"), ink = $("ink");
+const sctx = scr.getContext("2d", {alpha:false});
+const ictx = ink.getContext("2d");
+// iPad/iPhone Safari ignores the Pencil while a finger rests on the screen, so a held button
+// can't be combined with drawing there: keys default to "next stroke" (held through the next
+// pen stroke) instead of "hold"/"tap". Undo/redo stay taps: they are one-off actions.
+// (iPadOS reports itself as a Mac: tell it apart by its touch screen.)
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const MOD = IOS ? "stroke" : "hold", KEY = IOS ? "stroke" : "tap";
+const DEFAULT_BTNS = [
+  {label:"Undo", keys:"ctrl+z", mode:"tap"}, {label:"Redo", keys:"ctrl+shift+z", mode:"tap"},
+  {label:"Ctrl", keys:"ctrl", mode:MOD}, {label:"Shift", keys:"shift", mode:MOD},
+  {label:"Alt", keys:"alt", mode:MOD}, {label:"Space", keys:"space", mode:MOD},
+  {label:"E", keys:"e", mode:KEY}, {label:"G", keys:"g", mode:KEY},
+  {label:"R", keys:"r", mode:KEY}, {label:"Tab", keys:"tab", mode:KEY}];
+const opts = {ink:true, stream:true, video:true, kbps:0, finger:"gesture", app:"blender", speed:1, curve:1, smooth:0.25, res:0.75};
+try { Object.assign(opts, JSON.parse(localStorage.penguink || localStorage.penbridge || "{}")); } catch(_) {}
+delete opts.map;   // pen mapping is decided by the server now (by session type)
+opts.pad = Object.assign({show:false, edge:"left", pos:0.5, size:52, lines:2, btns: JSON.parse(JSON.stringify(DEFAULT_BTNS))}, opts.pad);
+if (opts.pad.cols) {   // older free-floating panel (x, y, cols): dock it to the nearest side
+  opts.pad.edge = opts.pad.x > innerWidth / 2 ? "right" : "left";
+  opts.pad.pos = Math.min(0.9, Math.max(0.1, (opts.pad.y + 150) / innerHeight));
+  opts.pad.lines = Math.min(4, opts.pad.cols);
+  delete opts.pad.x; delete opts.pad.y; delete opts.pad.cols;
+}
+for (const [k,id] of [["ink","optInk"],["stream","optStream"],["video","optVideo"],["debug","optDebug"]]) {
+  $(id).checked = opts[k]; $(id).onchange = ev => { opts[k] = ev.target.checked; save(); if (k==="stream") sendJ({t:"stream",on:opts.stream}); if(k==="ink") clearInk(); if (k==="video") { videoFails = 0; chooseCodec(); } };
+}
+for (const [k,id] of [["curve","optCurve"],["res","optRes"],["smooth","optSmooth"]]) {
+  $(id).value = opts[k]; $(id).oninput = ev => { opts[k] = +ev.target.value; save(); if (k==="res") { sendView(); showRes(); } };
+}
+function showRes(){
+  // what this tablet asks for vs what arrives: the server streams the widest request of all
+  // connected tablets, and a zoomed-in view asks for more pixels
+  $("resVal").textContent = frameW ? `${frameW}×${frameH}` + (view.s > 1.05 ? " · zoomed" : "") : Math.round(opts.res*100) + "%";
+}
+$("optKbps").value = String(opts.kbps);
+$("optKbps").onchange = ev => { opts.kbps = +ev.target.value; save(); sendQuality(); };
+function sendQuality(){ if (serverH264) sendJ({t:"quality", kbps: opts.kbps || serverKbps}); }
+for (const [k,id] of [["finger","optFinger"],["app","optApp"],["speed","optSpeed"]]) {
+  $(id).value = opts[k];
+  $(id).onchange = $(id).oninput = ev => { opts[k] = id === "optSpeed" ? +ev.target.value : ev.target.value; save(); sendFingers(); };
+}
+// quick toggle: fingers drive the app <-> fingers move the view
+let appFinger = opts.finger === "view" ? "gesture" : opts.finger;
+function syncToggle(){ $("tglApp").classList.toggle("on", opts.finger !== "view"); $("tglView").classList.toggle("on", opts.finger === "view"); syncTiles(); }
+function setFingerView(on) {
+  if (on === (opts.finger === "view")) return;
+  if (on) { appFinger = opts.finger; opts.finger = "view"; } else opts.finger = appFinger;
+  $("optFinger").value = opts.finger; save(); syncToggle();
+  toast(on ? "Fingers move this view" : "Fingers move the app");
+}
+$("tglApp").onclick = () => setFingerView(false);
+$("tglView").onclick = () => setFingerView(true);
+$("optFinger").addEventListener("change", () => { if (opts.finger !== "view") appFinger = opts.finger; syncToggle(); });
+$("rst").onclick = () => resetView();
+syncToggle();
+function sendFingers(){ sendJ({t:"fingers", app:opts.app, speed:opts.speed}); }
+function save(){ try { localStorage.penguink = JSON.stringify(opts); } catch(_) {} }
+const panelOpen = () => $("panel").classList.contains("open");
+function closePanel() { $("panel").classList.remove("open"); $("menu").classList.remove("on"); }
+$("menu").onclick = $("connBtn").onclick = () => { const o = !panelOpen(); $("panel").classList.toggle("open", o); $("menu").classList.toggle("on", o); };
+$("panelClose").onclick = closePanel;
+// quick toggle tiles at the top of Settings (the ink/screen/video/buttons tiles hold the real checkboxes)
+let drawPrev = opts.finger === "draw" ? "gesture" : opts.finger;
+$("tileDraw").onchange = ev => {
+  if (ev.target.checked) { if (opts.finger !== "draw") drawPrev = opts.finger; opts.finger = "draw"; }
+  else opts.finger = drawPrev === "draw" ? "gesture" : drawPrev;
+  if (opts.finger !== "view") appFinger = opts.finger;
+  $("optFinger").value = opts.finger; save(); syncToggle();
+};
+function syncTiles() {
+  $("tileDraw").checked = opts.finger === "draw";
+  for (const t of document.querySelectorAll(".tile")) {
+    const on = t.querySelector("input").checked;
+    t.classList.toggle("on", on); t.querySelector("small").textContent = on ? "On" : "Off";
+  }
+  $("optVideo").closest(".tile").classList.toggle("off-dim", !opts.stream);
+}
+$("tiles").addEventListener("change", syncTiles);
+$("optFinger").addEventListener("change", syncTiles);
+syncTiles();
+// ---------------- fullscreen: one tap to enter; if the system kicks us out (palm swiping
+// up from the bottom edge), the next touch re-enters it, until the user taps ⛶ again to leave
+const standalone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+let fsWanted = false;
+function enterFs() {
+  const d = document.documentElement;
+  try { const r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => {}); } catch(_) {}
+}
+function syncFs() { $("fsb").classList.toggle("on", !!fsEl()); }
+$("fsb").onclick = () => {
+  if (fsEl()) { fsWanted = false; (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  else { fsWanted = true; enterFs(); }
+};
+for (const t of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(t, syncFs);
+// pointerup/touchend count as a user gesture, which browsers require for entering fullscreen
+for (const t of ["pointerup", "touchend"])
+  document.addEventListener(t, ev => { if (fsWanted && !fsEl() && !(ev.target.closest && ev.target.closest("#hud"))) enterFs(); }, true);
+if (standalone || !fsOk) $("fsb").style.display = "none";   // home-screen app is already fullscreen
+if (standalone) $("fsTip").style.display = "none";
+
+// ---------------- layout: letterbox the remote region into the screen
+let innerWidthPrev = 0, innerHeightPrev = 0;
+let remoteW = 16, remoteH = 9, box = {x:0,y:0,w:1,h:1}, dpr = 1;
+// normalized remote point -> screen point (inverse of toNorm)
+function fromNorm(nx, ny) {
+  const c = Math.cos(view.r), s = Math.sin(view.r), lx = nx * box.w * view.s, ly = ny * box.h * view.s;
+  return [view.x + c*lx - s*ly, view.y + s*lx + c*ly];
+}
+let laidOut = false;
+function layout() {
+  // what is at the screen centre now? keep it there after the resize, with the same zoom/rotation
+  const keep = laidOut && (view.s !== 1 || view.r !== 0) ? toNorm(innerWidthPrev / 2, innerHeightPrev / 2) : null;
+  dpr = window.devicePixelRatio || 1;
+  for (const c of [scr, ink]) { c.width = innerWidth*dpr; c.height = innerHeight*dpr; }
+  const s = Math.min(innerWidth/remoteW, innerHeight/remoteH);
+  box.w = remoteW*s; box.h = remoteH*s; box.x = (innerWidth-box.w)/2; box.y = (innerHeight-box.h)/2;
+  if (keep) {
+    view.x = 0; view.y = 0;
+    const [ox, oy] = fromNorm(keep[0], keep[1]);
+    view.x = innerWidth / 2 - ox; view.y = innerHeight / 2 - oy;
+    paint();
+  } else resetView(false);
+  laidOut = true; innerWidthPrev = innerWidth; innerHeightPrev = innerHeight;
+  ictx.setTransform(dpr,0,0,dpr,0,0); clearInk();
+  sendView();
+}
+addEventListener("resize", layout);
+
+// ---------------- connection
+let ws = null, connected = false, rtt = 0, fps = 0, frames = 0;
+function sendJ(o){ if (connected) ws.send(JSON.stringify(o)); }
+// view transform: the mirrored screen can be zoomed/moved like a picture
+// (x,y) = where the picture's top-left corner is on screen, s = zoom, r = rotation (radians)
+const view = {x:0, y:0, s:1, r:0};
+function rect(){ return {x: view.x, y: view.y, w: box.w*view.s, h: box.h*view.s}; }
+function resetView(send = true){ view.x = box.x; view.y = box.y; view.s = 1; view.r = 0; paint(); if (send) sendView(); }
+// screen point -> normalized position on the remote screen (undoes move, zoom and rotation)
+function toNorm(px, py) {
+  const c = Math.cos(view.r), s = Math.sin(view.r), dx = px - view.x, dy = py - view.y;
+  return [(c*dx + s*dy) / (box.w*view.s), (-s*dx + c*dy) / (box.h*view.s)];
+}
+// screen-space movement -> normalized movement on the remote screen
+function vecNorm(dx, dy) {
+  const c = Math.cos(view.r), s = Math.sin(view.r);
+  return [(c*dx + s*dy) / (box.w*view.s), (-s*dx + c*dy) / (box.h*view.s)];
+}
+let paintQueued = false;
+function paint() {
+  if (paintQueued) return; paintQueued = true;
+  requestAnimationFrame(() => {
+    paintQueued = false;
+    sctx.setTransform(1,0,0,1,0,0);
+    sctx.fillStyle = "#0b0b0c"; sctx.fillRect(0,0,scr.width,scr.height);
+    $("rst").classList.toggle("hide", view.s === 1 && view.r === 0 && Math.abs(view.x - box.x) < 1 && Math.abs(view.y - box.y) < 1);
+    const k = dpr*view.s, c = Math.cos(view.r)*k, s = Math.sin(view.r)*k;
+    sctx.setTransform(c, s, -s, c, view.x*dpr, view.y*dpr);
+    if (lastBitmap) sctx.drawImage(lastBitmap, 0, 0, box.w, box.h);
+    const lw = 2 / k;
+    sctx.strokeStyle = "rgba(255,255,255,.12)"; sctx.lineWidth = lw; sctx.strokeRect(-lw/2, -lw/2, box.w+lw, box.h+lw);
+    sctx.setTransform(1,0,0,1,0,0);
+  });
+}
+let viewTimer = 0, askedW = 0;
+function sendView(){  // ask for a resolution that fits what is visible (sharper when zoomed in)
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => { askedW = Math.round(Math.min(rect().w, innerWidth*4)*dpr*opts.res); sendJ({t:"view", w: askedW}); showRes(); }, 150);
+}
+function connect() {
+  ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { connected = true; everConnected = true; connUI(); };
+  ws.onclose = () => { connected = false; connUI(); $("stat").textContent = ""; setTimeout(connect, 700); };
+  ws.onmessage = ev => {
+    if (typeof ev.data === "string") {
+      const m = JSON.parse(ev.data);
+      if (m.t === "hello") { remoteW = m.w; remoteH = m.h; serverH264 = !!m.h264; serverKbps = m.kbps || 10000; codec = ""; closeVideo();
+        if (m.keys) validKeys = new Set(m.keys);
+        $("optKbps").options[0].textContent = `Automatic (${Math.round(serverKbps/1000)} Mbit/s)`;
+        padActive.clear(); holdPtr.clear(); strokeBtns.clear(); renderPad();   // a new connection starts with no keys held
+        layout(); chooseCodec(); if (opts.kbps) sendQuality(); if (m.stream) sendJ({t:"stream", on:opts.stream}); sendFingers(); }
+      else if (m.t === "pong") rtt = performance.now() - m.ts;
+      return;
+    }
+    ws.send(ACK);                         // ack immediately: keeps the pipe full but never queued
+    const dv = new DataView(ev.data), seq = dv.getUint32(0, true), kind = dv.getUint8(4);
+    if (kind !== K_JPEG) return videoChunk(new Uint8Array(ev.data, 5), kind === K_KEY, seq);
+    const blob = new Blob([new Uint8Array(ev.data, 5)], {type:"image/jpeg"});
+    decode(blob).then(bmp => {
+      drawFrame(bmp); frames++;
+      // erase predicted ink that the real screen has now caught up with
+      // (one frame of slack, because the app needs a moment to paint it)
+      inkConfirmed(prevSeq); prevSeq = seq;
+    }).catch(err => { lastErr = "decode: " + (err && err.message || err); });
+  };
+}
+const ACK = new Uint8Array([2]);
+const K_JPEG = 0, K_KEY = 2;   // frame kinds after the 4-byte seq: 0 JPEG, 1 H.264 delta, 2 H.264 keyframe
+
+// ---------------- H.264 video (WebCodecs). The server only encodes when we have room, so
+// every frame is decoded; after a decoder error we wait for a keyframe and ask for one.
+let canH264 = false, serverH264 = false, serverKbps = 10000, codec = "", videoFails = 0;
+let vdec = null, vdecSps = "", waitKey = true, vidN = 0;
+const vidSeq = new Map();   // chunk timestamp -> pen seq, to erase confirmed ink on output
+if (window.VideoDecoder && VideoDecoder.isConfigSupported)
+  VideoDecoder.isConfigSupported({codec: "avc1.42E01F", optimizeForLatency: true})
+    .then(r => { canH264 = !!r.supported; chooseCodec(); }, () => {});
+function chooseCodec() {
+  const want = canH264 && serverH264 && opts.video && videoFails < 3 ? "h264" : "jpeg";
+  if (want === codec || !connected) return;
+  codec = want; waitKey = true;
+  if (want === "jpeg") closeVideo();
+  sendJ({t: "codec", c: want});
+}
+function closeVideo() {
+  if (vdec && vdec.state !== "closed") vdec.close();
+  vdec = null; vdecSps = ""; vidSeq.clear();
+}
+// The SPS NAL (type 7) in an Annex B keyframe: its bytes tell when the stream changed
+// (new size after a resize -> new decoder), its first 3 bytes give the codec string.
+function findSps(d) {
+  for (let i = 0; i + 6 < d.length; i++) {
+    if (d[i] || d[i+1] || d[i+2] !== 1) continue;
+    if ((d[i+3] & 31) !== 7) { i += 2; continue; }
+    let j = i + 4;
+    while (j + 2 < d.length && !(d[j] === 0 && d[j+1] === 0 && d[j+2] <= 1)) j++;
+    const hex = x => x.toString(16).padStart(2, "0");
+    return {codec: "avc1." + hex(d[i+4]) + hex(d[i+5]) + hex(d[i+6]), sps: Array.from(d.subarray(i+3, j), hex).join("")};
+  }
+  return null;
+}
+function videoChunk(data, key, seq) {
+  if (key) {
+    const info = findSps(data);
+    if (info && (info.sps !== vdecSps || !vdec || vdec.state === "closed")) {
+      closeVideo();
+      vdec = new VideoDecoder({output: videoOut, error: videoError});
+      try { vdec.configure({codec: info.codec, optimizeForLatency: true}); }
+      catch (err) { return videoError(err); }
+      vdecSps = info.sps;
+    }
+    if (vdec) waitKey = false;
+  }
+  if (waitKey || !vdec || vdec.state !== "configured") return;
+  const id = ++vidN; vidSeq.set(id, seq);
+  try { vdec.decode(new EncodedVideoChunk({type: key ? "key" : "delta", timestamp: id, data})); }
+  catch (err) { videoError(err); }
+}
+function videoOut(frame) {
+  const seq = vidSeq.get(frame.timestamp);
+  for (const k of vidSeq.keys()) { if (k <= frame.timestamp) vidSeq.delete(k); else break; }
+  drawFrame(frame); frames++;
+  if (seq !== undefined) { inkConfirmed(prevSeq); prevSeq = seq; }
+}
+function videoError(err) {
+  lastErr = "video: " + (err && err.message || err);
+  closeVideo(); waitKey = true;
+  if (++videoFails >= 3) chooseCodec();     // keeps failing: fall back to JPEG
+  else sendJ({t: "keyframe"});
+}
+let lastErr = "", useImg = !window.createImageBitmap;
+// fast path: createImageBitmap (decodes off-thread); fallback: <img> for browsers where it fails
+function decode(blob) {
+  if (!useImg) return createImageBitmap(blob).catch(err => { useImg = true; lastErr = "bitmap: " + err.message; return decodeImg(blob); });
+  return decodeImg(blob);
+}
+function decodeImg(blob) {
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("image decode failed")); };
+    img.src = url;
+  });
+}
+window.addEventListener("error", ev => { lastErr = ev.message; });
+let lastBitmap = null, prevSeq = 0, frameW = 0, frameH = 0;
+function drawFrame(bmp) {
+  if (lastBitmap && lastBitmap !== bmp && lastBitmap.close) lastBitmap.close();
+  lastBitmap = bmp;
+  const w = bmp.displayWidth || bmp.naturalWidth || bmp.width, h = bmp.displayHeight || bmp.naturalHeight || bmp.height;
+  if (w !== frameW || h !== frameH) { frameW = w; frameH = h; showRes(); }
+  paint();
+}
+setInterval(() => { sendJ({t:"ping", ts: performance.now()}); }, 1000);
+let everConnected = false;
+function connUI() {
+  const cls = !connected ? "dot" : rtt > 90 ? "dot slow" : "dot ok";
+  $("dot").className = $("dot2").className = cls;
+  const txt = connected ? "" : everConnected ? "Reconnecting…" : "Connecting…";
+  $("conn").textContent = txt;
+  $("connTitle").textContent = connected ? (rtt > 90 ? "Connected · slow network" : "Connected to " + location.hostname) : txt;
+}
+setInterval(() => {
+  fps = frames; frames = 0;
+  connUI();
+  if (connected) $("stat").textContent = `${Math.round(rtt)} ms delay · ${fps} fps` +
+    (codec === "h264" ? " · smooth video" : serverH264 && opts.video && !window.VideoDecoder ? " · smooth video needs https" : opts.stream ? " · still pictures" : "") +
+    (lastErr ? " · " + lastErr : "");
+}, 1000);
+
+// ---------------- pen input
+const PKT = 14, batch = new ArrayBuffer(PKT*64), bv = new DataView(batch);
+let nb = 0, seqN = 0, flushQueued = false;
+function queuePen(flags, nx, ny, p, tx, ty) {
+  if (nb === 64) flush();
+  const o = nb*PKT; seqN = (seqN + 1) >>> 0;
+  bv.setUint8(o, 1); bv.setUint8(o+1, flags);
+  bv.setUint16(o+2, Math.round(clamp01(nx)*65535), true);
+  bv.setUint16(o+4, Math.round(clamp01(ny)*65535), true);
+  bv.setUint16(o+6, Math.round(clamp01(p)*65535), true);
+  bv.setInt8(o+8, tx|0); bv.setInt8(o+9, ty|0);
+  bv.setUint32(o+10, seqN, true);
+  nb++;
+  if (!flushQueued) { flushQueued = true; queueMicrotask(flush); } // one send per event burst
+  return seqN;
+}
+function flush() {
+  flushQueued = false;
+  if (nb && connected && ws.bufferedAmount < 65536) ws.send(new Uint8Array(batch, 0, nb*PKT).slice());
+  nb = 0;
+}
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
+// Pressure-sensitive local ink: segments tagged with the seq that produced them
+let inkSegs = [], lastPt = null, inkDirty = false;
+function addInk(x, y, p, seq, down) {
+  if (!opts.ink) return;
+  if (down && lastPt) inkSegs.push({x0:lastPt.x, y0:lastPt.y, x1:x, y1:y, w: 0.6 + p*3, seq});
+  lastPt = down ? {x, y} : null;
+  if (!inkDirty) { inkDirty = true; requestAnimationFrame(renderInk); }
+}
+function renderInk() {
+  inkDirty = false;
+  ictx.clearRect(0, 0, innerWidth, innerHeight);
+  ictx.strokeStyle = "rgba(40,120,255,.85)"; ictx.lineCap = "round";
+  for (const s of inkSegs) { ictx.lineWidth = s.w; ictx.beginPath(); ictx.moveTo(s.x0,s.y0); ictx.lineTo(s.x1,s.y1); ictx.stroke(); }
+}
+function inkConfirmed(seq) {
+  if (!inkSegs.length) return;
+  const n = inkSegs.length;
+  inkSegs = inkSegs.filter(s => ((s.seq - seq) | 0) > 0);  // keep only not-yet-confirmed ink
+  if (inkSegs.length !== n && !inkDirty) { inkDirty = true; requestAnimationFrame(renderInk); }
+}
+function clearInk(){ inkSegs = []; lastPt = null; ictx.clearRect(0,0,innerWidth,innerHeight); }
+// safety net when not streaming: fade ink after 400 ms
+setInterval(() => { if (!opts.stream || !connected) { if (inkSegs.length) clearInk(); } }, 400);
+
+let lastPen = 0;
+function handle(ev) {
+  if (ev.pointerType === "touch") return ev.type === "pointerrawupdate" ? undefined : handleTouch(ev);
+  if (ev.pointerType !== "pen") return;
+  if (ev.cancelable) ev.preventDefault();
+  lastPen = performance.now();
+  if (gest) endGesture();
+  // touching = between pointerdown and pointerup. Not from ev.buttons alone: Safari may report
+  // the Pencil's buttons as 0 while another finger is on the screen (a held panel button).
+  if (ev.type === "pointerdown") penContact = true;
+  else if (ev.type === "pointerup" || ev.type === "pointercancel") penContact = false;
+  const evs = (ev.type !== "pointerrawupdate" && ev.getCoalescedEvents) ? ev.getCoalescedEvents() : [];
+  for (const e of (evs.length ? evs : [ev])) emit(e, ev.type, true);
+}
+
+// ---------------- fingers: palm rejection, gestures, native passthrough
+const fingers = new Map(), palms = new Set();
+let gest = null;
+const PALM_MS = 500;
+function nrm(e){ return toNorm(e.clientX, e.clientY); }
+function handleTouch(ev) {
+  if (ev.cancelable) ev.preventDefault();
+  const id = ev.pointerId, t = ev.type, end = t === "pointerup" || t === "pointercancel";
+  if (t === "pointerleave") return;
+  if (t === "pointerdown" && performance.now() - lastPen < PALM_MS) palms.add(id);   // palm while drawing
+  if (palms.has(id)) { if (end) palms.delete(id); return; }
+  const mode = opts.finger;
+  if (mode === "ignore") return;
+  if (mode === "draw") {
+    if (performance.now() - lastPen < PALM_MS) return;
+    const evs = (t !== "pointerrawupdate" && ev.getCoalescedEvents) ? ev.getCoalescedEvents() : [];
+    for (const e of (evs.length ? evs : [ev])) emit(e, t, false);
+    return;
+  }
+  if (mode === "native") {
+    if (!fingers.has(id)) { if (end || t !== "pointerdown") return; fingers.set(id, fingers.size ? Math.max(...[...fingers.values()].map(f=>f.slot)) + 1 : 0); }
+    const [x, y] = nrm(ev);
+    sendJ({t:"touch", id: fingers.get(id), x, y, down: !end});
+    if (end) fingers.delete(id);
+    return;
+  }
+  // gesture mode
+  if (t === "pointerdown") fingers.set(id, {x: ev.clientX, y: ev.clientY});
+  else if (fingers.has(id)) { const f = fingers.get(id); f.x = ev.clientX; f.y = ev.clientY; }
+  else return;
+  if (t === "pointerdown") {
+    if (fingers.size === 2 && !gest) startGesture();
+    else if (gest) { gest.n = Math.max(gest.n, fingers.size); gest.moved = gest.moved || !!gest.type; }
+  } else if (!end && gest) moveGesture();
+  if (end) {
+    fingers.delete(id);
+    if (gest && fingers.size < 2) {
+      // a quick touch that barely moved is a tap (undo/redo), even if View mode already nudged the view
+      const quick = performance.now() - gest.t0 < 350;
+      const still = gest.travel < 25 && Math.abs(gest.zoom) < 0.08 && gest.rot < 0.15;
+      if (quick && still && (!gest.type || gest.type === "view")) {
+        if (gest.type === "view") { Object.assign(view, gest.v0); paint(); }
+        gest.type = null;
+        sendJ({t:"g", k:"tap", n: gest.n});
+        toast(gest.n >= 3 ? "Redo" : "Undo");
+      }
+      endGesture();
+    }
+  }
+}
+function pair() {
+  const [a, b] = [...fingers.values()];
+  return {cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)),
+          a: Math.atan2(b.y - a.y, b.x - a.x)};
+}
+function startGesture() {
+  const p = pair();
+  gest = {...p, t0: performance.now(), n: 2, type: null, travel: 0, zoom: 0, rot: 0, v0: {...view}};
+}
+function moveGesture() {
+  const p = pair(), dx = p.cx - gest.cx, dy = p.cy - gest.cy, z = Math.log(p.d / gest.d);
+  if (opts.finger === "view") {          // zoom/move/rotate the picture, keeping the point under the fingers fixed
+    let da = p.a - gest.a;
+    if (da > Math.PI) da -= 2*Math.PI; else if (da < -Math.PI) da += 2*Math.PI;
+    gest.travel += Math.hypot(dx, dy); gest.zoom += Math.abs(z); gest.rot += Math.abs(da);
+    if (gest.travel > 12 || gest.zoom > 0.04 || gest.rot > 0.08) gest.type = "view";
+    const ns = Math.min(16, Math.max(0.08, view.s * p.d / gest.d)), k = ns / view.s;
+    // new origin = new centre + k * Rot(da) * (old origin - old centre)
+    const ox = view.x - gest.cx, oy = view.y - gest.cy, c = Math.cos(da), s = Math.sin(da);
+    view.x = p.cx + k * (c*ox - s*oy);
+    view.y = p.cy + k * (s*ox + c*oy);
+    view.s = ns; view.r += da;
+    gest.cx = p.cx; gest.cy = p.cy; gest.d = p.d; gest.a = p.a;
+    clearInk(); paint();
+    return;
+  }
+  if (!gest.type) {
+    gest.travel += Math.hypot(dx, dy); gest.zoom += z;
+    gest.cx = p.cx; gest.cy = p.cy; gest.d = p.d;
+    const type = Math.abs(gest.zoom) > 0.12 ? "zoom" : gest.travel > 18 ? "pan" : null;
+    if (!type) return;
+    gest.type = type;
+    const [x, y] = toNorm(p.cx, p.cy);
+    sendJ({t:"g", k:"start", mode:type, x, y});
+    return;
+  }
+  const [ndx, ndy] = vecNorm(dx, dy);
+  sendJ({t:"g", k:"move", dx: ndx, dy: ndy, z});
+  gest.cx = p.cx; gest.cy = p.cy; gest.d = p.d;
+}
+// snap the view to the nearest 90 degrees when within ~5 degrees, rotating about the screen centre
+function snapRotation() {
+  const q = Math.PI / 2, target = Math.round(view.r / q) * q, da = target - view.r;
+  if (!da || Math.abs(da) > 0.09) return;
+  const cx = innerWidth / 2, cy = innerHeight / 2, ox = view.x - cx, oy = view.y - cy;
+  const c = Math.cos(da), s = Math.sin(da);
+  view.x = cx + c*ox - s*oy; view.y = cy + s*ox + c*oy; view.r = target;
+  paint();
+}
+let toastTimer = 0;
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 700);
+}
+function endGesture() {
+  if (gest && gest.type === "view") { snapRotation(); sendView(); }
+  else if (gest && gest.type) sendJ({t:"g", k:"end"});
+  gest = null;
+}
+let penDown = false, lastP = 0, penContact = false;
+function emit(e, type, isPen) {
+  const up = type === "pointerup" || type === "pointercancel" || type === "pointerleave";
+  // pressure > 0 too, so a lost pointerup can't leave a hovering pen drawing
+  const down = !up && (e.buttons & 1 || e.buttons & 32 || (isPen && penContact && e.pressure > 0));
+  let p = isPen ? (e.pressure || 0) : 0.5;
+  // iPadOS reports pressure 0 on the last sample(s) while the pen is lifting off. Treating that
+  // as "unknown, use 0.5" made a hard dot at the end of light strokes: keep the stroke's last
+  // real pressure instead (and start with a light value if the very first sample is 0).
+  if (down && p === 0) p = penDown ? lastP : 0.05;
+  if (down) lastP = p;
+  if (down && !penDown) smo = null;           // a stroke starts exactly where the pen touches
+  const strokeEnd = penDown && !down;
+  penDown = !!down;
+  p = Math.pow(p, opts.curve);
+  let flags = 0;
+  if (down) flags |= 1;
+  if (!up) flags |= 2;                        // in range (hovering or touching)
+  if (e.buttons & 2) flags |= 4;              // barrel button
+  if (e.buttons & 32 || e.button === 5) flags |= 8; // eraser end
+  const [px, py] = smooth(e.clientX, e.clientY, e.timeStamp);
+  if (up) smo = null;
+  const [nx, ny] = toNorm(px, py);
+  // tilt is measured on the tablet: turn it into the remote screen's orientation
+  const c = Math.cos(view.r), s = Math.sin(view.r), tx0 = e.tiltX || 0, ty0 = e.tiltY || 0;
+  const tx = Math.max(-90, Math.min(90, c*tx0 + s*ty0)), ty = Math.max(-90, Math.min(90, -s*tx0 + c*ty0));
+  const seq = queuePen(flags, nx, ny, p, tx, ty);
+  if (opts.debug) dbgNote("sent", `${down ? "DOWN" : up ? "up" : "hover"} p${p.toFixed(2)} via ${e.isTrusted === undefined ? "touch-fallback" : "pointer"}`);
+  addInk(px, py, p, seq, down);
+  if (strokeEnd && isPen) strokeEnded();
+}
+// One-euro filter (Casiez et al.): a low-pass whose cutoff rises with speed, so slow lines lose
+// their jitter while fast strokes barely lag. Works in screen pixels; Smoothing 0 = off.
+let smo = null;
+function smooth(x, y, t) {
+  if (!opts.smooth) return [x, y];
+  if (!smo) { smo = {x, y, dx: 0, dy: 0, t}; return [x, y]; }
+  let dt = (t - smo.t) / 1000;
+  if (!(dt > 0)) dt = 1 / 240; else if (dt > 0.05) dt = 0.05;
+  smo.t = t;
+  const alpha = cutoff => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+  const ad = alpha(1);
+  smo.dx += ad * ((x - smo.x) / dt - smo.dx);
+  smo.dy += ad * ((y - smo.y) / dt - smo.dy);
+  // Smoothing slider k: base cutoff 6 Hz -> 0.5 Hz, speed term shrinking with it. At 240 Hz pen
+  // samples, 0.25 cuts jitter ~3x with ~3 ms lag on fast strokes; 1.0 smooths more with ~13 ms.
+  const k = opts.smooth, minCutoff = 6 * (1 - k) + 0.5 * k, beta = 0.03 * (1 - k) ** 2 + 0.002;
+  const a = alpha(minCutoff + beta * Math.hypot(smo.dx, smo.dy));
+  smo.x += a * (x - smo.x); smo.y += a * (y - smo.y);
+  return [smo.x, smo.y];
+}
+const target = ink;
+const rawSupported = "onpointerrawupdate" in window;
+const moveEv = rawSupported ? "pointerrawupdate" : "pointermove";
+// fingers: only on the canvas (gestures, palm rejection, native touch, finger drawing)
+const inkTouch = ev => {
+  if (ev.pointerType !== "touch") return;
+  if (ev.type === "pointerdown") {
+    // a finger on the picture while Settings is open just closes it, like a popover
+    if (panelOpen()) { closePanel(); if (ev.cancelable) ev.preventDefault(); btnPtrs.add(ev.pointerId); return; }
+    const i = padHit(ev.clientX, ev.clientY);
+    if (i >= 0) { if (ev.cancelable) ev.preventDefault(); btnPtrs.add(ev.pointerId); pressBtn(i, ev.pointerId); return; }
+  }
+  if (btnPtrs.has(ev.pointerId)) {
+    if (ev.type === "pointerup" || ev.type === "pointercancel") btnPtrs.delete(ev.pointerId);
+    if (ev.cancelable) ev.preventDefault();
+    return;
+  }
+  handle(ev);
+};
+target.addEventListener(moveEv, inkTouch, {passive:false});
+if (rawSupported) target.addEventListener("pointermove", ev => { if (ev.pointerType === "touch") { if (!btnPtrs.has(ev.pointerId)) handleTouch(ev); } else ev.preventDefault(); }, {passive:false});
+for (const t of ["pointerdown","pointerup","pointercancel","pointerleave"]) target.addEventListener(t, inkTouch, {passive:false});
+target.addEventListener("pointerdown", ev => { try { target.setPointerCapture(ev.pointerId); } catch(_) {} });
+
+// Pen: listened for on the whole window (capture phase), not just the canvas. With a finger
+// resting on a panel button, Safari stopped delivering the Pencil to the canvas, so holding a
+// button stopped drawing. A stroke starts anywhere outside the HUD/menus/panel, and once down
+// it keeps drawing even over them.
+const uiEls = ["hud", "panel", "pad", "padEdit", "bed"].map($);
+function overUI(x, y) {
+  for (const el of uiEls) {
+    const r = el.getBoundingClientRect();
+    if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+  }
+  return false;
+}
+let lastPenPtr = 0, stylus = null;   // stylus: Pencil touch, read from touch events if pointer events stop
+function penEvent(ev) {
+  if (ev.pointerType !== "pen") return;
+  if (ev.type === "pointerleave" && ev.target !== ink) return;   // leaving some other element
+  if (!penDown && ev.type === "pointerdown") {
+    const i = padHit(ev.clientX, ev.clientY);
+    if (i >= 0) { if (ev.cancelable) ev.preventDefault(); pressBtn(i, ev.pointerId); return; }   // pen tapping a button
+  }
+  if (!penDown && overUI(ev.clientX, ev.clientY)) return;        // pen over the HUD/menus: let them work
+  if (stylus && stylus.viaTouch) { if (ev.cancelable) ev.preventDefault(); return; }
+  lastPenPtr = performance.now();
+  handle(ev);
+}
+for (const t of [moveEv, "pointerdown", "pointerup", "pointercancel", "pointerleave"])
+  window.addEventListener(t, penEvent, {capture: true, passive: false});
+// Fallback: if Safari reports the Pencil touching only through touch events (no pen
+// pointerdown), draw from those: force = pressure, altitude/azimuth = tilt.
+function fakePen(t, down) {
+  let tiltX = 0, tiltY = 0;
+  const alt = t.altitudeAngle, az = t.azimuthAngle || 0;
+  if (alt > 0.01 && alt < Math.PI / 2) {
+    const k = 1 / Math.tan(alt);
+    tiltX = Math.atan(Math.cos(az) * k) * 180 / Math.PI;
+    tiltY = Math.atan(Math.sin(az) * k) * 180 / Math.PI;
+  }
+  return {clientX: t.clientX, clientY: t.clientY, pressure: down ? (t.force || 0) : 0,
+          tiltX, tiltY, buttons: down ? 1 : 0, button: 0, timeStamp: performance.now()};
+}
+function stylusTouch(ev) {
+  for (const t of ev.changedTouches) {
+    if (t.touchType !== "stylus") continue;
+    if (ev.type === "touchstart") { stylus = {id: t.identifier, viaTouch: false}; continue; }
+    if (!stylus || stylus.id !== t.identifier) continue;
+    const end = ev.type === "touchend" || ev.type === "touchcancel";
+    if (!stylus.viaTouch) {
+      if (end) { stylus = null; continue; }
+      // the Pencil touches (touch events say so) but no pen pointerdown came: draw from touches
+      if (penContact || overUI(t.clientX, t.clientY)) continue;
+      stylus.viaTouch = true;
+      lastErr = "";
+      emit(fakePen(t, true), "pointerdown", true);
+    }
+    lastPen = performance.now();
+    if (gest) endGesture();
+    emit(fakePen(t, !end), end ? "pointerup" : "pointermove", true);
+    if (end) stylus = null;
+  }
+}
+for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
+  document.addEventListener(t, stylusTouch, {capture: true, passive: true});
+// kill iOS/Android gestures, magnifier, context menu, double-tap zoom
+for (const t of ["touchstart","touchmove","gesturestart","contextmenu","dblclick"])
+  document.addEventListener(t, ev => { if (ev.target.closest && ev.target.closest("#hud,#panel,#bed,#padEdit")) return; ev.preventDefault(); }, {passive:false});
+
+// ---------------- input debug overlay (⚙ → Show input debug): what the browser delivers
+const dbg = new Map();
+function dbgNote(k, v) { dbg.set(k, v); }
+const dbgTarget = t => t && (t.id ? "#" + t.id : t.className ? "." + String(t.className).split(" ")[0] : t.tagName);
+for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"])
+  window.addEventListener(t, ev => {
+    if (opts.debug) dbgNote("ptr " + ev.pointerType, `${ev.type.replace("pointer", "")} id${ev.pointerId} buttons=${ev.buttons} p=${(ev.pressure || 0).toFixed(2)} on ${dbgTarget(ev.target)}`);
+  }, {capture: true, passive: true});
+for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
+  document.addEventListener(t, ev => {
+    if (!opts.debug) return;
+    const ch = [...ev.changedTouches].map(x => `${x.touchType || "?"} f=${(x.force || 0).toFixed(2)} on ${dbgTarget(x.target)}`).join(" | ");
+    dbgNote("touch", `${ev.type.replace("touch", "")} (${ev.touches.length} down): ${ch}`);
+  }, {capture: true, passive: true});
+setInterval(() => {
+  const el = $("dbg"); el.style.display = opts.debug ? "block" : "none";
+  if (!opts.debug) return;
+  const age = Math.round(performance.now() - lastPenPtr);
+  el.textContent = [...dbg].map(([k, v]) => k.padEnd(10) + v).join("\n") +
+    `\npen ptr   last ${age > 5000 ? ">5s" : age + " ms"} ago · contact=${penContact} · stylus-fallback=${!!(stylus && stylus.viaTouch)}`;
+}, 150);
+
+// ---------------- programmable buttons: a floating bar docked to one screen edge. On the left or
+// right edge it stands up (columns), at the top or bottom it lies down (rows); dragging its grip
+// to another edge turns it. Modes: tap (press + release), hold (keys down while the finger stays
+// on it), toggle, stroke (held through the next pen stroke).
+let validKeys = new Set(), padEditing = false, padDrag = null;
+const padActive = new Map();   // button index -> held down (hold or toggle)
+const pad = $("pad"), padBtns = $("padBtns"), padEdit = $("padEdit");
+const vert = () => opts.pad.edge === "left" || opts.pad.edge === "right";
+const ICON_EDIT = '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const SIZE_MIN = 36, SIZE_MAX = 96;
+function sendBtn(i, a) { const b = opts.pad.btns[i]; if (b) sendJ({t:"btn", id:String(i), keys:b.keys, a}); }
+function setActive(i, on) {
+  if (on) padActive.set(i, true); else padActive.delete(i);
+  const el = padBtns.children[i]; if (el) el.classList.toggle("on", on);
+}
+function releasePad() { for (const i of [...padActive.keys()]) { sendBtn(i, "up"); setActive(i, false); } holdPtr.clear(); btnPtrs.clear(); strokeBtns.clear(); }
+function tool(html, fn) {
+  const d = document.createElement("div"); d.innerHTML = html;
+  d.addEventListener("pointerup", ev => { ev.preventDefault(); fn(); });
+  return d;
+}
+function sizeName(s) { return s < 44 ? "Small" : s < 58 ? "Medium" : s < 74 ? "Large" : "Extra large"; }
+function linesName(n) { return n + " " + (vert() ? "column" : "row") + (n > 1 ? "s" : ""); }
+function renderPad() {
+  const P = opts.pad, v = vert(), n = Math.max(1, P.btns.length), gap = 6;
+  pad.classList.toggle("show", P.show); pad.classList.toggle("editing", padEditing);
+  if (!P.show) pad.classList.remove("placed");
+  pad.classList.toggle("v", v); pad.classList.toggle("h", !v);
+  pad.style.setProperty("--bs", P.size + "px");
+  $("padTgl").classList.toggle("on", P.show);
+  // a bar too long for its edge wraps into more lines
+  const avail = (v ? innerHeight : innerWidth) - 40 - 24 - P.size * 0.7;
+  const per = Math.max(1, Math.floor((avail + gap) / ((v ? P.size : P.size * 1.25) + gap)));
+  const lines = Math.min(n, Math.max(P.lines, Math.ceil(n / per)));
+  padBtns.style.gridTemplateColumns = v ? `repeat(${lines}, auto)` : "";
+  padBtns.style.gridTemplateRows = v ? "" : `repeat(${lines}, var(--bs))`;
+  padBtns.textContent = "";
+  P.btns.forEach((b, i) => {
+    const el = document.createElement("div");
+    el.className = "pbtn " + b.mode + (padActive.get(i) ? " on" : "");
+    el.textContent = b.label || b.keys; el.dataset.i = i;
+    padBtns.appendChild(el);
+  });
+  const t = $("padTools"); t.textContent = "";
+  if (!padEditing) t.append(tool(ICON_EDIT, startEdit));
+  padEdit.classList.toggle("show", padEditing && P.show);
+  padEdit.classList.toggle("top", P.edge === "bottom");
+  $("edLines").textContent = linesName(P.lines);
+  syncPadSettings();
+  requestAnimationFrame(placePad);
+}
+function syncPadSettings() {
+  const P = opts.pad;
+  $("optPad").checked = P.show;
+  syncTiles();
+  $("optBtnSize").value = P.size; fillRange($("optBtnSize"));
+  $("sizeVal").textContent = sizeName(P.size);
+  $("linesLbl").textContent = vert() ? "Columns" : "Rows";
+  [...$("optLines").children].forEach((b, i) => b.classList.toggle("on", i + 1 === P.lines));
+}
+function safeArea() {
+  const s = getComputedStyle(document.documentElement), g = k => parseFloat(s.getPropertyValue(k)) || 0;
+  return {t: g("--sat"), r: g("--sar"), b: g("--sab"), l: g("--sal")};
+}
+function placePad() {
+  if (padDrag || !opts.pad.show) return;
+  const P = opts.pad, r = pad.getBoundingClientRect(), W = innerWidth, H = innerHeight, sa = safeArea(), m = 10;
+  const L = m + sa.l, R = W - m - sa.r - r.width, T = m + sa.t, B = H - m - sa.b - r.height;
+  const clamp = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+  let x, y;
+  if (vert()) { x = P.edge === "left" ? L : R; y = clamp(P.pos * H - r.height / 2, T, B); }
+  else { y = P.edge === "top" ? T : B; x = clamp(P.pos * W - r.width / 2, L, R); }
+  // stay clear of the top bar
+  const hr = $("hud").getBoundingClientRect();
+  if (x < hr.right + 8 && x + r.width > hr.left - 8 && y < hr.bottom + 8 && y + r.height > hr.top - 8) {
+    if (P.edge === "top" && hr.left - 8 - r.width >= L) x = hr.left - 8 - r.width;
+    else y = Math.min(hr.bottom + 8, Math.max(T, B));
+  }
+  pad.style.left = x + "px"; pad.style.top = y + "px";
+  if (!pad.classList.contains("placed")) requestAnimationFrame(() => pad.classList.add("placed"));
+}
+addEventListener("resize", renderPad);
+function showPad(on) {
+  opts.pad.show = on;
+  if (!on) { releasePad(); padEditing = false; }
+  save(); renderPad();
+}
+$("padTgl").onclick = () => showPad(!opts.pad.show);
+$("optPad").onchange = ev => showPad(ev.target.checked);
+function startEdit() { releasePad(); padEditing = true; opts.pad.show = true; save(); closePanel(); renderPad(); }
+$("optEditBtns").onclick = startEdit;
+function setSize(s) { opts.pad.size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(s))); save(); renderPad(); }
+$("optBtnSize").oninput = ev => setSize(+ev.target.value);
+[...$("optLines").children].forEach((b, i) => b.onclick = () => { opts.pad.lines = i + 1; save(); renderPad(); });
+// edit-mode toolbar
+$("edAdd").onclick = () => openEditor(-1);
+$("edSmaller").onclick = () => setSize(opts.pad.size - 6);
+$("edBigger").onclick = () => setSize(opts.pad.size + 6);
+$("edLines").onclick = () => { opts.pad.lines = opts.pad.lines % 4 + 1; save(); renderPad(); };
+$("edReset").onclick = () => { if (confirm("Reset buttons to the defaults?")) { opts.pad.btns = JSON.parse(JSON.stringify(DEFAULT_BTNS)); save(); renderPad(); } };
+$("edDone").onclick = () => { padEditing = false; renderPad(); };
+// buttons: pointer events (not click), so a held button works while the pen draws
+// Edit mode: the buttons themselves take taps (to open the editor).
+padBtns.addEventListener("pointerdown", ev => {
+  const el = ev.target.closest(".pbtn"); if (!el || !padEditing) return;
+  ev.preventDefault(); openEditor(+el.dataset.i);
+});
+// Normal use: Safari delivers no Pencil events at all while a finger rests on a separate page
+// element, so the panel lets touches through to the canvas (CSS pointer-events:none) and the
+// canvas hit-tests the buttons (padHit) - to Safari it is then just like a palm on the canvas.
+function padHit(x, y) {
+  if (!opts.pad.show || padEditing) return -1;
+  for (const el of padBtns.children) {
+    const r = el.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return +el.dataset.i;
+  }
+  return -1;
+}
+function pressBtn(i, pointerId) {
+  const b = opts.pad.btns[i], el = padBtns.children[i];
+  if (!b) return;
+  if (b.mode === "tap") { sendBtn(i, "tap"); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 120); }
+  else if (b.mode === "hold") { if (!padActive.get(i)) { holdPtr.set(pointerId, i); setActive(i, true); sendBtn(i, "down"); } }
+  else {   // toggle, or stroke: pressed now, released when the next pen stroke ends
+    const on = !padActive.get(i); setActive(i, on); sendBtn(i, on ? "down" : "up");
+    if (b.mode === "stroke") { if (on) strokeBtns.add(i); else strokeBtns.delete(i); }
+  }
+}
+// "Next stroke" buttons: needs no finger on the screen while drawing, so it works even where
+// the browser ignores the pen while a finger is down.
+const strokeBtns = new Set();
+function strokeEnded() {
+  if (!strokeBtns.size) return;
+  flush();   // the pen-up must reach the PC before the keys are released
+  for (const i of strokeBtns) { sendBtn(i, "up"); setActive(i, false); }
+  strokeBtns.clear();
+}
+const btnPtrs = new Set();   // touch pointers that pressed a button: not fingers for gestures/palms
+// No pointer capture on buttons (Safari mixes up simultaneous touches with it, and the pen
+// stopped drawing while a button was held): a hold ends when that finger lifts, anywhere.
+const holdPtr = new Map();   // pointerId -> index of the hold button it presses
+const holdEnd = ev => {
+  if (!holdPtr.has(ev.pointerId)) return;
+  const i = holdPtr.get(ev.pointerId); holdPtr.delete(ev.pointerId);
+  if (padActive.get(i)) { setActive(i, false); sendBtn(i, "up"); }
+};
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, holdEnd, true);
+// drag the bar by its grip: it follows the finger, turns when the nearest edge changes and
+// snaps onto that edge when let go
+const grip = $("padGrip");
+grip.addEventListener("pointerdown", ev => {
+  ev.preventDefault(); try { grip.setPointerCapture(ev.pointerId); } catch(_) {}
+  const g = grip.getBoundingClientRect();
+  padDrag = {id: ev.pointerId, gx: ev.clientX - (g.left + g.width / 2), gy: ev.clientY - (g.top + g.height / 2)};
+  pad.classList.add("dragging");
+});
+grip.addEventListener("pointermove", ev => {
+  if (!padDrag || ev.pointerId !== padDrag.id) return;
+  const x = ev.clientX, y = ev.clientY, W = innerWidth, H = innerHeight, P = opts.pad;
+  const d = {left: x, right: W - x, top: y, bottom: H - y};
+  let edge = P.edge;
+  for (const k in d) if (d[k] < d[edge] - 30) edge = k;   // some hysteresis near the corners
+  if (edge !== P.edge) { P.edge = edge; renderPad(); padDrag.gx = padDrag.gy = 0; }
+  const g = grip.getBoundingClientRect(), r = pad.getBoundingClientRect();
+  const left = x - padDrag.gx - (g.left - r.left + g.width / 2), top = y - padDrag.gy - (g.top - r.top + g.height / 2);
+  pad.style.left = left + "px"; pad.style.top = top + "px";
+  P.pos = Math.max(0, Math.min(1, vert() ? (top + r.height / 2) / H : (left + r.width / 2) / W));
+});
+for (const t of ["pointerup", "pointercancel"]) grip.addEventListener(t, () => {
+  if (!padDrag) return; padDrag = null;
+  pad.classList.remove("dragging"); placePad(); save();
+});
+// button editor
+let bedIdx = -1, bedMode = "tap";
+function setBedMode(m) { bedMode = m; for (const b of $("bedModes").children) b.classList.toggle("on", b.dataset.mode === m); }
+for (const b of $("bedModes").children) b.onclick = () => setBedMode(b.dataset.mode);
+if (IOS) $("bedModes").children[1].querySelector("span").textContent = "Held while touched (on iPad the pen pauses; use Next stroke)";
+for (const k of ["ctrl", "shift", "alt", "super", "space", "tab", "esc", "enter", "delete", "ctrl+z"]) {
+  const c = document.createElement("button"); c.textContent = k.replace(/\b\w/g, s => s.toUpperCase());
+  c.onclick = () => { const f = $("bedKeys"), v = f.value.trim().replace(/\+$/, ""); f.value = v ? v + "+" + k : k; };
+  $("bedChips").appendChild(c);
+}
+function openEditor(i) {
+  bedIdx = i; const b = opts.pad.btns[i] || {label:"", keys:"", mode:KEY};
+  $("bedTitle").textContent = i < 0 ? "New button" : "Edit button";
+  $("bedLabel").value = b.label; $("bedKeys").value = b.keys; setBedMode(b.mode); $("bedErr").textContent = "";
+  const v = vert(), arrow = d => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  $("bedLeft").innerHTML = arrow(v ? "M6 15l6-6 6 6" : "M15 6l-6 6 6 6");
+  $("bedRight").innerHTML = arrow(v ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6");
+  for (const id of ["bedLeft", "bedRight", "bedDel"]) $(id).style.display = i < 0 ? "none" : "";
+  $("bed").classList.add("open");
+}
+function closeEditor() { $("bed").classList.remove("open"); }
+function moveBtn(d) {
+  const B = opts.pad.btns, j = bedIdx + d; if (j < 0 || j >= B.length) return;
+  [B[bedIdx], B[j]] = [B[j], B[bedIdx]]; bedIdx = j; save(); renderPad();
+}
+$("bedLeft").onclick = () => moveBtn(-1);
+$("bedRight").onclick = () => moveBtn(1);
+$("bedDel").onclick = () => { opts.pad.btns.splice(bedIdx, 1); save(); closeEditor(); renderPad(); };
+$("bedCancel").onclick = closeEditor;
+$("bed").addEventListener("pointerdown", ev => { if (ev.target === $("bed")) closeEditor(); });
+$("bedSave").onclick = () => {
+  const keys = $("bedKeys").value.toLowerCase().replace(/\s+/g, ""), names = keys.split("+").filter(Boolean);
+  const bad = validKeys.size ? names.filter(n => !validKeys.has(n)) : [];
+  if (!names.length) return void ($("bedErr").textContent = "Enter at least one key, e.g. ctrl+z");
+  if (bad.length) return void ($("bedErr").textContent = "Unknown key: " + bad.join(", "));
+  const b = {label: $("bedLabel").value.trim(), keys: names.join("+"), mode: bedMode};
+  if (bedIdx < 0) opts.pad.btns.push(b); else opts.pad.btns[bedIdx] = b;
+  save(); closeEditor(); renderPad();
+};
+// sliders show their filled part in the accent colour
+function fillRange(el) { el.style.setProperty("--p", (el.value - el.min) / (el.max - el.min) * 100 + "%"); }
+for (const el of document.querySelectorAll("input[type=range]")) { fillRange(el); el.addEventListener("input", () => fillRange(el)); }
+renderPad();
+
+layout(); connect(); showRes();
+</script>
+</body>
+</html>

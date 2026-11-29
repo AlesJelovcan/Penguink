@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=Penguink
+GenericName=Tablet Pen Bridge
+Comment=Use a tablet or phone with a pen as a drawing tablet
+Exec=penguink-tray
+Icon=penguink
+Terminal=false
+Categories=Graphics;2DGraphics;
+Keywords=tablet;pen;stylus;ipad;android;wacom;drawing;krita;blender;
+StartupNotify=false
+SingleMainWindow=true
+Actions=choose-screen;stop;quit;
+
+[Desktop Action choose-screen]
+Name=Start and choose screen to share
+Exec=penguink-tray --choose-screen
+
+[Desktop Action stop]
+Name=Stop
+Exec=penguink-tray --stop
+
+[Desktop Action quit]
+Name=Quit (remove tray icon)
+Exec=penguink-tray --quit

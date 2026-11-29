@@ -1,0 +1,48 @@
+# Push a tag like v0.3.0 (matching __version__ in server.py) to build the .deb and publish a
+# GitHub release with it attached. The AUR package downloads that tag's source tarball.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:        # manual run: builds the .deb as an artifact, no release
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' server.py)
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != server.py version $v"; exit 1; }
+
+      - name: Get mss to bundle
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install -q mss
+
+      - name: Build
+        run: packaging/build-deb.sh
+
+      - name: Check the package installs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ./dist/penguink_*_all.deb
+          python3 /usr/lib/penguink/server.py --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.deb
+          generate_release_notes: true
