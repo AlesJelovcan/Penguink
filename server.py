@@ -758,15 +758,35 @@ def detect_geometry(args):
 
 
 def lan_ips():
-    ips = set()
+    """IPv4 addresses of the physical interfaces, Wi-Fi first, then wired. VPN tunnels
+    (tun, wg, ppp, tailscale...), docker and VM bridges have no /sys/class/net/*/device,
+    so they are skipped, and the address stays the same with a VPN connected. Falls back
+    to the default-route address when no physical interface has one."""
+    import fcntl
+    found = []
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))
-        ips.add(s.getsockname()[0])
-        s.close()
+        for _, name in socket.if_nameindex():
+            sys_dir = Path("/sys/class/net") / name
+            if not (sys_dir / "device").exists():
+                continue
+            try:
+                if (sys_dir / "operstate").read_text().strip() == "down":
+                    continue
+                req = struct.pack("256s", name[:15].encode())
+                ip = socket.inet_ntoa(fcntl.ioctl(s.fileno(), 0x8915, req)[20:24])  # SIOCGIFADDR
+            except OSError:
+                continue
+            found.append((0 if (sys_dir / "wireless").exists() else 1, name, ip))
+        if not found:
+            s.connect(("10.255.255.255", 1))
+            found.append((0, "", s.getsockname()[0]))
     except OSError:
         pass
-    return sorted(ips) or ["<your-ip>"]
+    finally:
+        s.close()
+    ips = [ip for *_, ip in sorted(found)]
+    return list(dict.fromkeys(ips)) or ["<your-ip>"]
 
 
 CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))

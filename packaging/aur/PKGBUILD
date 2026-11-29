@@ -1,10 +1,10 @@
-# Maintainer: frogstomp <frogstomp@users.noreply.github.com>
+# Maintainer: frogstomp <ales.zurnal@gmail.com>
 pkgname=penguink
 pkgver=0.4.0
 pkgrel=1
 pkgdesc="Use a tablet or phone with a pen as a pressure-sensitive Linux drawing tablet"
 arch=('any')
-url="https://github.com/frogstomp/penguink"
+url="https://github.com/AlesJelovcan/Penguink"
 license=('MIT')
 install=penguink.install
 provides=('penbridge')

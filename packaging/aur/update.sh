@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 V="${1:-$(sed -n 's/^__version__ = "\(.*\)"/\1/p' ../../server.py)}"
-URL="https://github.com/frogstomp/penguink/archive/refs/tags/v$V.tar.gz"
+URL="https://github.com/AlesJelovcan/Penguink/archive/refs/tags/v$V.tar.gz"
 SUM="$(curl -fsSL "$URL" | sha256sum | cut -d' ' -f1)" || { echo "no release v$V on GitHub yet"; exit 1; }
 OLD="$(sed -n 's/^pkgver=//p' PKGBUILD)"
 sed -i "s/^pkgver=.*/pkgver=$V/" PKGBUILD

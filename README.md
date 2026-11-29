@@ -11,7 +11,7 @@ Use an iPad, Android tablet or a phone with a pen as a pressure-sensitive drawin
 
 ## Install
 **Ubuntu 24.04+ / Debian 12+ / Mint / Pop!_OS:** download `penguink_<version>_all.deb` from the
-[latest release](https://github.com/frogstomp/penguink/releases/latest), then
+[latest release](https://github.com/AlesJelovcan/Penguink/releases/latest), then
 ```bash
 sudo apt install ./penguink_*_all.deb          # pulls in all dependencies
 ```

@@ -8,7 +8,7 @@ umask 022
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 VERSION="${VERSION:-$(sed -n 's/^__version__ = "\(.*\)"/\1/p' server.py)}"
-MAINTAINER="${MAINTAINER:-frogstomp <frogstomp@users.noreply.github.com>}"
+MAINTAINER="${MAINTAINER:-frogstomp <ales.zurnal@gmail.com>}"
 PY="${PY:-$( [ -x venv/bin/python ] && echo venv/bin/python || echo python3 )}"
 PKG="penguink_${VERSION}_all"
 STAGE="build/$PKG"
@@ -53,7 +53,7 @@ Section: graphics
 Priority: optional
 Architecture: all
 Maintainer: $MAINTAINER
-Homepage: https://github.com/frogstomp/penguink
+Homepage: https://github.com/AlesJelovcan/Penguink
 Provides: penbridge
 Conflicts: penbridge
 Replaces: penbridge
