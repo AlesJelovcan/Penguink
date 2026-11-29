@@ -40,5 +40,5 @@ package() {
   install -Dm644 packaging/60-penguink-uinput.rules -t "$pkgdir/usr/lib/udev/rules.d"
   echo uinput | install -Dm644 /dev/stdin "$pkgdir/usr/lib/modules-load.d/penguink.conf"
   install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
-  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 README.md docs/GUIDE.md -t "$pkgdir/usr/share/doc/$pkgname"
 }

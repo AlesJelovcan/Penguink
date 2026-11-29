@@ -38,6 +38,7 @@ install -m 644 static/penguink-symbolic.svg static/penguink-off-symbolic.svg "$S
 install -m 644 packaging/60-penguink-uinput.rules "$STAGE/usr/lib/udev/rules.d/"
 echo uinput > "$STAGE/usr/lib/modules-load.d/penguink.conf"
 install -m 644 README.md "$STAGE/usr/share/doc/penguink/README.md"
+install -m 644 docs/GUIDE.md "$STAGE/usr/share/doc/penguink/GUIDE.md"
 {
   cat LICENSE
   echo

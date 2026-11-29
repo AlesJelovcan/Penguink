@@ -35,6 +35,10 @@ jobs:
           sudo apt-get install -y -q ./dist/penguink_*_all.deb
           python3 /usr/lib/penguink/server.py --version
 
+      # a copy with a fixed name, so releases/latest/download/penguink.deb always works (README one-liner)
+      - name: Add a version-less copy
+        run: cp dist/penguink_*_all.deb dist/penguink.deb
+
       - uses: actions/upload-artifact@v4
         with:
           name: deb
