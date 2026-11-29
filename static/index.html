@@ -88,10 +88,17 @@
 
   /* edit-mode toolbar */
   #padEdit{position:fixed;left:50%;bottom:calc(var(--sab) + 18px);transform:translateX(-50%);z-index:6;display:none;align-items:center;
-    gap:8px;padding:8px 8px 8px 18px;border-radius:999px;font:500 15px var(--font);white-space:nowrap}
+    gap:8px;padding:8px 8px 8px 18px;border-radius:999px;font:500 15px var(--font);white-space:nowrap;
+    box-sizing:border-box;max-width:calc(100vw - var(--sal) - var(--sar) - 16px);flex-wrap:wrap;justify-content:center}
   #padEdit.top{bottom:auto;top:calc(var(--sat) + 66px)}
   #padEdit.show{display:flex}
   #padEdit .hint{color:var(--muted);margin-right:6px}
+  /* phones: too narrow for one line, so the hint takes a line of its own and the chips wrap under it */
+  @media (max-width:700px){
+    #padEdit{width:max-content;padding:10px;border-radius:24px;gap:6px}
+    #padEdit .hint{flex-basis:100%;text-align:center;margin:0 0 2px;font-size:14px}
+    #padEdit .chip{padding:0 13px}
+  }
   .chip{border:0;background:var(--fill);color:var(--text);font:600 15px var(--font);height:38px;padding:0 16px;border-radius:999px}
   .chip:active{transform:scale(.95)}
   .chip.primary{background:var(--accent)}

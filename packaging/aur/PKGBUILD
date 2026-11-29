@@ -1,6 +1,6 @@
 # Maintainer: frogstomp <ales.zurnal@gmail.com>
 pkgname=penguink
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc="Use a tablet or phone with a pen as a pressure-sensitive Linux drawing tablet"
 arch=('any')
@@ -23,7 +23,7 @@ _mss=10.2.0
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "https://files.pythonhosted.org/packages/py3/m/mss/mss-$_mss-py3-none-any.whl")
 noextract=("mss-$_mss-py3-none-any.whl")
-sha256sums=('SKIP'
+sha256sums=('07e57da32a99bd5fcbe8bc692cb3f098735938d7408d715993f09fd5b91295c9'
             'e79f428899280e7e64e38365b5bfed683851ebea807eeaeadaf06eb8e0d67197')
 
 package() {
