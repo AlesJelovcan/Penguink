@@ -15,7 +15,6 @@ Everything beyond the basics: how it works, options, setup without the package, 
 ```bash
 sudo apt install ./penguink_*_all.deb          # pulls in all dependencies
 ```
-**Arch / Manjaro / EndeavourOS:** `yay -S penguink` (or any AUR helper).
 
 **From source:** `packaging/build-deb.sh` builds `dist/penguink_<version>_all.deb`.
 
@@ -115,8 +114,6 @@ On Wayland, `--region` changes only where the pen lands, not what gets streamed.
 ## Releasing
 1. Bump `__version__` in `server.py`, commit, then `git tag v<version> && git push --tags`.
    GitHub Actions (`.github/workflows/release.yml`) builds the `.deb`, test-installs it and attaches it to a new release.
-2. AUR: `packaging/aur/update.sh` sets the PKGBUILD to the new version and tarball checksum and writes `.SRCINFO`.
-   Copy `PKGBUILD`, `.SRCINFO` and `penguink.install` into your clone of `ssh://aur@aur.archlinux.org/penguink.git`, commit and push.
 
 ## License
 MIT, see [LICENSE](../LICENSE). The packages bundle [python-mss](https://github.com/BoboTiG/python-mss) (MIT).

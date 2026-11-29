@@ -17,7 +17,6 @@ Ubuntu, Debian, Mint, Pop!_OS:
 ```bash
 wget -O /tmp/penguink.deb https://github.com/AlesJelovcan/Penguink/releases/latest/download/penguink.deb && sudo apt install /tmp/penguink.deb
 ```
-Arch: `yay -S penguink`
 
 Then open **Penguink** from your app menu and scan the QR code with your tablet.
 
