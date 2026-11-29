@@ -1,5 +1,5 @@
 # Push a tag like v0.3.0 (matching __version__ in server.py) to build the .deb and publish a
-# GitHub release with it attached. The AUR package downloads that tag's source tarball.
+# GitHub release with it attached.
 name: release
 on:
   push:
