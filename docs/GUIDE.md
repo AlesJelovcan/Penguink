@@ -18,7 +18,7 @@ sudo apt install ./penguink_*_all.deb          # pulls in all dependencies
 
 **From source:** `packaging/build-deb.sh` builds `dist/penguink_<version>_all.deb`.
 
-Then start **Penguink** from the app menu. A tray icon appears next to the clock: a one-colour penguin that matches your panel, solid while the server runs and faded when it's stopped. Its menu shows the tablet address, connected tablets and fps, and has Start/Stop, *choose screen*, *Show log* and *Start at login*. Middle-click toggles the server on and off. **Connect a tablet (QR code)…** shows a big QR code of the address: point the tablet's camera at it. With HTTPS on, the same window has a QR code that installs the certificate on a new tablet, with the steps for iPad and Android. Opening Penguink from the app menu or a pinned icon while it's already running opens this window. You can also run `penguink -f` in a terminal to see the log. Flags you always want go in `~/.config/penguink/args`, e.g. `echo '--https' > ~/.config/penguink/args`. The package sets up `/dev/uinput` access itself, so there's no group change or re-login.
+Then start **Penguink** from the app menu. A tray icon appears next to the clock: a one-colour penguin that matches your panel, solid while the server runs and faded when it's stopped. Its menu shows the tablet address, connected tablets and fps, and has Start/Stop, *choose screen*, *Show log* and *Start at login*. Middle-click toggles the server on and off. **Connect a tablet (QR code)…** shows a big QR code of the address: point the tablet's camera at it. Opening Penguink from the app menu or a pinned icon while it's already running opens this window. You can also run `penguink -f` in a terminal to see the log. Flags you always want go in `~/.config/penguink/args`, e.g. `echo '--monitor 1' > ~/.config/penguink/args`. The package sets up `/dev/uinput` access itself, so there's no group change or re-login.
 
 ## Setup by hand (once)
 ```bash
@@ -78,6 +78,13 @@ Any finger that touches down within half a second of the pen is treated as a pal
 
 **Zoom / move the whole screen view:** pinch and drag move the mirrored desktop itself, like a photo. Zoom out to see the whole screen as a small square, or zoom in to work on details. The pen always lands under the tip. When zoomed in, Penguink streams at full resolution so the picture stays as sharp as possible. The **App/View** button on the top bar switches fingers between the two modes, and the round-arrow button (shown while the view is moved) resets it.
 
+**Pen side button** (Settings → Pen → *Side button*), for pens that have one, such as the Galaxy S Pen:
+- **Pen button** (default): the PC sees the pen's own button, so you choose its action in the app (Krita: Settings → Configure Krita → Canvas Input Settings) or in your desktop's tablet settings.
+- **Eraser:** the pen erases while it's active.
+- **Shortcut:** any key or combination, e.g. `ctrl` for Krita's colour picker, or `shift` for a tool's alternate mode.
+
+*Eraser* and *Shortcut* can be **Hold** (active while you press the button) or **Toggle** (each press switches it on or off, and a short message shows which). On a Samsung, turn off **Air command** (Settings → Advanced features → S Pen) if pressing the button opens a menu. ⚙ → *Show input debug* shows `buttons=2` while the browser sees the button.
+
 **Programmable buttons:** the grid button on the top bar shows a bar of keyboard buttons. Drag its handle to any screen edge: on the left or right it stands up, at the top or bottom it lies down. Size and number of rows/columns are in Settings → Buttons. Each button sends a key or a combination (`ctrl+shift+z`, `space`, `alt`, `f5`, `num1`, ...) in one of three modes:
 - **Tap:** press and release, e.g. undo.
 - **Hold:** the keys stay down while your finger stays on the button, e.g. hold Space to pan in Krita while the pen drags, or hold Ctrl to pick a colour.
@@ -103,11 +110,9 @@ sudo apt install gstreamer1.0-plugins-bad mesa-va-drivers gstreamer1.0-plugins-u
 ```
 At startup the server prints which encoder it picked (`video encoder: ...`). Use `--encoder x264enc` (or any other element name) to force one, `--encoder jpeg` to turn video off, and `--bitrate` (kbit/s, default 10000) to trade sharpness for bandwidth.
 
-Browsers only allow video decoding on secure pages. Over `adb reverse` (`http://localhost`) that already holds. Over Wi-Fi, start with **`--https`**. Penguink then creates a local certificate authority in `~/.config/penguink/tls/` and serves `https://<ip>:8765`. You trust it once per tablet:
-- **iPad:** open `https://<ip>:8765/ca.crt` and accept the warning. Install the profile in Settings → *Profile Downloaded*. Then turn it on under Settings → General → About → **Certificate Trust Settings**.
-- **Android:** download the same file, then Settings → Security → *Encryption & credentials* → *Install a certificate* → *CA certificate*.
+Browsers only allow video decoding on secure pages. Over `adb reverse` (`http://localhost`) that already holds. Over Wi-Fi, the QR code opens a plain `http://` page, which works at once with still pictures (JPEG). The same port also serves HTTPS with a local certificate authority that Penguink creates in `~/.config/penguink/tls/`. The tablet page offers **Get smooth video**: it walks you through trusting that certificate once (iPad: download, *Profile Downloaded* → Install, then General → About → **Certificate Trust Settings**; Android: *Install a certificate* → *CA certificate*), notices by itself when it's trusted and switches to `https://`, keeping your settings. After that it switches straight away every time. `--no-https` turns the HTTPS side off.
 
-The HUD shows `h264` when video is on. If it shows `jpeg (video needs https)`, the page isn't on HTTPS.
+The status line on the tablet says *smooth video* when H.264 is on and *still pictures* for JPEG.
 
 On Wayland, `--region` changes only where the pen lands, not what gets streamed. The whole shared screen is always streamed. To force the old X11 capture, use `--x11`.
 

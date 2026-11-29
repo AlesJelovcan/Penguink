@@ -198,6 +198,33 @@
   .bfoot .chip.danger{color:var(--red)}
   #bed .ib{background:var(--fill)}
 
+  .row input.txt{width:9em;box-sizing:border-box;font:16px var(--font);background:var(--fill);color:var(--text);border:0;border-radius:10px;
+    padding:8px 10px;outline:none;text-align:right;-webkit-user-select:text;user-select:text}
+  .row input.txt:focus{box-shadow:0 0 0 2px var(--accent)}
+  .row input.txt.bad{box-shadow:0 0 0 2px var(--red)}
+  .row.hide{display:none}
+  /* ---------- smooth-video setup (one-time certificate) */
+  #vidOffer{position:fixed;left:50%;top:calc(var(--sat) + 70px);transform:translateX(-50%);z-index:5;display:none;align-items:center;gap:4px;
+    padding:6px 6px 6px 16px;border-radius:999px;font:600 15px var(--font);white-space:nowrap}
+  #vidOffer.show{display:flex}
+  #vidOffer .chip{height:34px}
+  #vidOffer .x{background:transparent;color:var(--muted);padding:0 10px}
+  #tls{display:none;position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);align-items:center;justify-content:center;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  #tls.open{display:flex}
+  #tls .box{width:min(460px,92vw);max-height:90vh;overflow-y:auto;touch-action:pan-y;box-sizing:border-box;background:var(--glass-solid);
+    border-radius:24px;padding:22px;font:16px var(--font);line-height:1.45;animation:pop .22s cubic-bezier(.2,.9,.3,1.1)}
+  #tls h2{font:700 20px var(--font);margin:0 0 6px;text-align:center}
+  #tls .lead{color:var(--muted);text-align:center;margin:0 0 16px;font-size:15px}
+  #tls ol{margin:0;padding-left:22px}
+  #tls li{margin:0 0 10px}
+  #tls li b{font-weight:600}
+  #tls a.chip{display:inline-flex;align-items:center;text-decoration:none;margin-top:6px}
+  #tlsWait{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);
+    color:var(--muted);font-size:14.5px}
+  #tlsWait::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);border-top-color:transparent;
+    animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
   #dbg{position:fixed;left:calc(var(--sal) + 8px);bottom:calc(var(--sab) + 8px);z-index:8;display:none;font:12px ui-monospace,monospace;color:#9f9;
     background:#000c;padding:6px 8px;border-radius:10px;white-space:pre;pointer-events:none}
 </style>
@@ -214,6 +241,14 @@
   <button class="ib" id="menu" title="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle cx="15" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/></svg></button>
 </div>
 <div id="toast" class="glass"></div>
+<div id="vidOffer" class="glass">Get smooth video<button class="chip primary" id="vidOfferGo">Set up</button><button class="chip x" id="vidOfferX" title="Not now">✕</button></div>
+<div id="tls"><div class="box">
+  <h2>Smooth video</h2>
+  <p class="lead">Your tablet needs to trust this PC once. It takes about a minute, and after that Penguink switches to smooth video by itself.</p>
+  <ol id="tlsSteps"></ol>
+  <div id="tlsWait">Waiting for the certificate… this page continues by itself.</div>
+  <div class="bfoot"><span class="grow"></span><button class="chip" id="tlsClose">Not now</button></div>
+</div></div>
 <div id="dbg"></div>
 <div id="pad" class="glass v"><div id="padGrip" title="Drag to any edge"></div><div id="padBtns"></div><div id="padTools"></div></div>
 <div id="padEdit" class="glass">
@@ -268,7 +303,15 @@
       <div class="ends">Soft<input type="range" id="optCurve" min="0.4" max="2.5" step="0.05" value="1">Firm</div></div>
     <div class="row col"><div class="top"><span>Smoothing</span></div>
       <div class="ends">Off<input type="range" id="optSmooth" min="0" max="1" step="0.05" value="0.25">Max</div></div>
+    <label class="row"><span>Side button</span><select id="optSide">
+      <option value="stylus">Pen button</option>
+      <option value="eraser">Eraser</option>
+      <option value="keys">Shortcut</option>
+    </select></label>
+    <label class="row" id="sideKeysRow"><span>Shortcut</span><input class="txt" id="optSideKeys" placeholder="ctrl" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+    <div class="row" id="sideModeRow"><span>When pressed</span><div class="seg" id="optSideMode"><button data-m="hold">Hold</button><button data-m="toggle">Toggle</button></div></div>
   </div>
+  <div class="foot" id="sideFoot"></div>
 
   <h3>Fingers</h3>
   <div class="group">
@@ -339,8 +382,14 @@ const DEFAULT_BTNS = [
   {label:"Alt", keys:"alt", mode:MOD}, {label:"Space", keys:"space", mode:MOD},
   {label:"E", keys:"e", mode:KEY}, {label:"G", keys:"g", mode:KEY},
   {label:"R", keys:"r", mode:KEY}, {label:"Tab", keys:"tab", mode:KEY}];
-const opts = {ink:true, stream:true, video:true, kbps:0, finger:"gesture", app:"blender", speed:1, curve:1, smooth:0.25, res:0.75};
+const opts = {ink:true, stream:true, video:true, kbps:0, finger:"gesture", app:"blender", speed:1, curve:1, smooth:0.25, res:0.75,
+              side:{act:"stylus", mode:"hold", keys:"ctrl"}};
 try { Object.assign(opts, JSON.parse(localStorage.penguink || localStorage.penbridge || "{}")); } catch(_) {}
+if (location.hash.startsWith("#s=")) {   // settings carried over from the http page (storage is per origin)
+  try { Object.assign(opts, JSON.parse(decodeURIComponent(location.hash.slice(3)))); localStorage.penguink = JSON.stringify(opts); } catch(_) {}
+  history.replaceState(null, "", location.pathname + location.search);
+}
+opts.side = Object.assign({act:"stylus", mode:"hold", keys:"ctrl"}, opts.side);
 delete opts.map;   // pen mapping is decided by the server now (by session type)
 opts.pad = Object.assign({show:false, edge:"left", pos:0.5, size:52, lines:2, btns: JSON.parse(JSON.stringify(DEFAULT_BTNS))}, opts.pad);
 if (opts.pad.cols) {   // older free-floating panel (x, y, cols): dock it to the nearest side
@@ -350,7 +399,10 @@ if (opts.pad.cols) {   // older free-floating panel (x, y, cols): dock it to the
   delete opts.pad.x; delete opts.pad.y; delete opts.pad.cols;
 }
 for (const [k,id] of [["ink","optInk"],["stream","optStream"],["video","optVideo"],["debug","optDebug"]]) {
-  $(id).checked = opts[k]; $(id).onchange = ev => { opts[k] = ev.target.checked; save(); if (k==="stream") sendJ({t:"stream",on:opts.stream}); if(k==="ink") clearInk(); if (k==="video") { videoFails = 0; chooseCodec(); } };
+  $(id).checked = opts[k]; $(id).onchange = ev => {
+    // on the http page "Smooth video" isn't running yet: the tile opens the one-time setup instead
+    if (k === "video" && insecure && serverTls && serverH264) { ev.target.checked = opts.video = true; save(); closePanel(); openTls(); return; }
+    opts[k] = ev.target.checked; save(); if (k==="stream") sendJ({t:"stream",on:opts.stream}); if(k==="ink") clearInk(); if (k==="video") { videoFails = 0; chooseCodec(); } };
 }
 for (const [k,id] of [["curve","optCurve"],["res","optRes"],["smooth","optSmooth"]]) {
   $(id).value = opts[k]; $(id).oninput = ev => { opts[k] = +ev.target.value; save(); if (k==="res") { sendView(); showRes(); } };
@@ -504,7 +556,8 @@ function connect() {
     if (typeof ev.data === "string") {
       const m = JSON.parse(ev.data);
       if (m.t === "hello") { remoteW = m.w; remoteH = m.h; serverH264 = !!m.h264; serverKbps = m.kbps || 10000; codec = ""; closeVideo();
-        if (m.keys) validKeys = new Set(m.keys);
+        serverTls = !!m.tls; checkSecure(); sideDown = sideOn = false;
+        if (m.keys) { validKeys = new Set(m.keys); syncSide(); }
         $("optKbps").options[0].textContent = `Automatic (${Math.round(serverKbps/1000)} Mbit/s)`;
         padActive.clear(); holdPtr.clear(); strokeBtns.clear(); renderPad();   // a new connection starts with no keys held
         layout(); chooseCodec(); if (opts.kbps) sendQuality(); if (m.stream) sendJ({t:"stream", on:opts.stream}); sendFingers(); }
@@ -623,9 +676,87 @@ setInterval(() => {
   fps = frames; frames = 0;
   connUI();
   if (connected) $("stat").textContent = `${Math.round(rtt)} ms delay · ${fps} fps` +
-    (codec === "h264" ? " · smooth video" : serverH264 && opts.video && !window.VideoDecoder ? " · smooth video needs https" : opts.stream ? " · still pictures" : "") +
+    (codec === "h264" ? " · smooth video" : opts.stream ? " · still pictures" : "") +
     (lastErr ? " · " + lastErr : "");
 }, 1000);
+
+// ---------------- smooth video needs a secure page (WebCodecs). The QR code is plain http, which
+// works at once with still pictures. The server also speaks https on the same port; as soon as
+// this tablet trusts its certificate (checked with /probe), the page moves itself to https and
+// takes its settings along. Until then it offers a one-time setup with the steps for this device.
+let serverTls = false, tlsTimer = 0, upgrading = false;
+const insecure = location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function probeSecure() {
+  const ctl = new AbortController(); setTimeout(() => ctl.abort(), 3000);
+  return fetch("https://" + location.host + "/probe", {mode: "no-cors", cache: "no-store", signal: ctl.signal}).then(() => true, () => false);
+}
+async function checkSecure() {
+  if (!insecure || !serverTls || upgrading) return;
+  if (await probeSecure()) {
+    upgrading = true; releasePad(); save();
+    if ($("tls").classList.contains("open")) toast("Switching to smooth video…");
+    location.replace("https://" + location.host + location.pathname + "#s=" + encodeURIComponent(JSON.stringify(opts)));
+    return;
+  }
+  $("vidOffer").classList.toggle("show", serverH264 && opts.stream && opts.video && !opts.noVideoOffer && !$("tls").classList.contains("open"));
+}
+function openTls() {
+  const dl = '<a class="chip primary" href="/ca.crt" download="penguink-ca.crt">Download certificate</a>';
+  $("tlsSteps").innerHTML = isApple ? `
+    <li>${dl}<br>Tap <b>Allow</b> when asked.</li>
+    <li>Open the <b>Settings</b> app, tap <b>Profile Downloaded</b> near the top, then <b>Install</b>.</li>
+    <li>In Settings go to <b>General → About → Certificate Trust Settings</b> and turn on <b>Penguink local CA</b>.</li>
+    <li>Come back here.</li>` : `
+    <li>${dl}</li>
+    <li>Open <b>Settings</b> and search for <b>CA certificate</b> (under Security → Encryption &amp; credentials → Install a certificate). Tap <b>Install anyway</b> and pick <b>penguink-ca.crt</b>.</li>
+    <li>Come back here.</li>`;
+  $("tls").classList.add("open"); $("vidOffer").classList.remove("show");
+  clearInterval(tlsTimer); tlsTimer = setInterval(checkSecure, 2000);
+}
+function closeTls() { $("tls").classList.remove("open"); clearInterval(tlsTimer); checkSecure(); }
+$("vidOfferGo").onclick = openTls;
+$("vidOfferX").onclick = () => { opts.noVideoOffer = true; save(); $("vidOffer").classList.remove("show"); };
+$("tlsClose").onclick = closeTls;
+// back from the Settings app: check straight away
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSecure(); });
+addEventListener("focus", checkSecure);
+
+// ---------------- pen side button: passed on as the pen's own button (apps decide what it does),
+// or turned into the eraser or a keyboard shortcut, held while pressed or toggled by each press.
+let sideDown = false, sideOn = false;
+const sideName = () => opts.side.act === "eraser" ? "Eraser" : (opts.side.keys || "").toUpperCase();
+function sideButton(pressed) {
+  if (pressed === sideDown) return;
+  sideDown = pressed;
+  if (opts.side.act === "stylus") return;
+  if (opts.side.mode === "toggle") { if (pressed) setSide(!sideOn, true); }
+  else setSide(pressed, false);
+}
+function setSide(on, announce) {
+  if (on === sideOn) return;
+  sideOn = on;
+  if (opts.side.act === "keys" && opts.side.keys) sendJ({t:"btn", id:"side", keys:opts.side.keys, a: on ? "down" : "up"});
+  if (announce) toast(sideName() + (on ? " on" : " off"));
+}
+function syncSide() {
+  const S = opts.side;
+  $("optSide").value = S.act;
+  if (document.activeElement !== $("optSideKeys")) $("optSideKeys").value = S.keys;
+  $("sideKeysRow").classList.toggle("hide", S.act !== "keys");
+  $("sideModeRow").classList.toggle("hide", S.act === "stylus");
+  [...$("optSideMode").children].forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  const bad = S.act === "keys" && validKeys.size && !S.keys.split("+").every(k => validKeys.has(k));
+  $("optSideKeys").classList.toggle("bad", !!bad);
+  $("sideFoot").textContent = S.act === "stylus"
+    ? "The PC sees it as the pen's button: choose what it does in your app (Krita: Settings → Configure Krita → Canvas Input) or desktop settings."
+    : "Samsung S Pen: if pressing the button opens a menu, turn off Air command (Settings → Advanced features → S Pen).";
+}
+function changeSide(fn) { setSide(false, false); sideDown = false; fn(); save(); syncSide(); }
+$("optSide").onchange = ev => changeSide(() => { opts.side.act = ev.target.value; });
+$("optSideKeys").oninput = ev => changeSide(() => { opts.side.keys = ev.target.value.toLowerCase().replace(/\s+/g, ""); });
+[...$("optSideMode").children].forEach(b => b.onclick = () => changeSide(() => { opts.side.mode = b.dataset.m; }));
+setTimeout(syncSide);   // after the whole script ran (validKeys is declared further down)
 
 // ---------------- pen input
 const PKT = 14, batch = new ArrayBuffer(PKT*64), bv = new DataView(batch);
@@ -816,8 +947,10 @@ function emit(e, type, isPen) {
   let flags = 0;
   if (down) flags |= 1;
   if (!up) flags |= 2;                        // in range (hovering or touching)
-  if (e.buttons & 2) flags |= 4;              // barrel button
-  if (e.buttons & 32 || e.button === 5) flags |= 8; // eraser end
+  const side = isPen && !up && !!(e.buttons & 2);   // side (barrel) button, e.g. S Pen
+  sideButton(side);
+  if (side && opts.side.act === "stylus") flags |= 4;
+  if (e.buttons & 32 || e.button === 5 || (sideOn && opts.side.act === "eraser")) flags |= 8; // eraser end, or the side button as eraser
   const [px, py] = smooth(e.clientX, e.clientY, e.timeStamp);
   if (up) smo = null;
   const [nx, ny] = toNorm(px, py);
@@ -946,6 +1079,11 @@ const dbgTarget = t => t && (t.id ? "#" + t.id : t.className ? "." + String(t.cl
 for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel"])
   window.addEventListener(t, ev => {
     if (opts.debug) dbgNote("ptr " + ev.pointerType, `${ev.type.replace("pointer", "")} id${ev.pointerId} buttons=${ev.buttons} p=${(ev.pressure || 0).toFixed(2)} on ${dbgTarget(ev.target)}`);
+  }, {capture: true, passive: true});
+// the S Pen button may arrive as a key, a right-click or a context menu instead of buttons=2
+for (const t of ["keydown", "keyup", "contextmenu", "auxclick"])
+  window.addEventListener(t, ev => {
+    if (opts.debug) dbgNote("other", `${ev.type} ${ev.key || ev.code || ""}${ev.button !== undefined ? " button=" + ev.button : ""} ${ev.pointerType || ""}`);
   }, {capture: true, passive: true});
 for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
   document.addEventListener(t, ev => {

@@ -39,7 +39,7 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from evdev import UInput, AbsInfo, ecodes as e
 
-__version__ = "0.4.4"
+__version__ = "0.5.0"
 HERE = Path(__file__).resolve().parent
 if (HERE / "vendor").is_dir():  # the .deb bundles libraries Ubuntu doesn't package (mss)
     sys.path.insert(0, str(HERE / "vendor"))
@@ -886,8 +886,9 @@ def main():
                     help="frames allowed on the way to the tablet (2 = lowest latency, 3 = more fps on slow Wi-Fi)")
     ap.add_argument("--encoder", default="auto",
                     help="Wayland: H.264 encoder element (auto, vah264enc, nvh264enc, x264enc, ...) or 'jpeg' for JPEG only")
-    ap.add_argument("--https", action="store_true",
-                    help="serve over HTTPS with a local certificate (needed for H.264 video on a tablet over Wi-Fi)")
+    ap.add_argument("--https", action="store_true", help=argparse.SUPPRESS)   # old flag: HTTPS is always on now
+    ap.add_argument("--no-https", action="store_true",
+                    help="plain HTTP only (no local certificate; tablets over Wi-Fi then get JPEG instead of H.264)")
     ap.add_argument("--bitrate", type=int, default=10000, help="H.264 bitrate in kbit/s")
     ap.add_argument("--inflight-kb", type=int, default=96,
                     help="Wayland: beyond --inflight, let more small frames (up to 8) be on the way while "
@@ -937,7 +938,7 @@ def main():
 
         await ws.send_str(json.dumps({"t": "hello", "w": region[2], "h": region[3], "stream": stream,
                                       "h264": bool(stream and HUB.h264), "kbps": args.bitrate,
-                                      "keys": sorted(fingers.keymap)}))
+                                      "tls": bool(ssl_ctx), "keys": sorted(fingers.keymap)}))
         st = None
         codec = "jpeg"
 
@@ -1023,31 +1024,90 @@ def main():
             return web.FileResponse(HERE / "static" / f)
         app.router.add_get(route, static_file)
 
+    # HTTP and HTTPS share the port (serve() tells them apart by the first byte). The QR code is
+    # plain http, which works at once; the page upgrades itself to https (H.264 video) as soon as
+    # the tablet trusts the local CA, which it checks with /probe.
     ssl_ctx = None
-    if args.https:
-        ssl_ctx, ca_crt = ensure_tls(lan_ips())
-
+    if not args.no_https:
+        try:
+            ssl_ctx, ca_crt = ensure_tls(lan_ips())
+        except (OSError, SystemExit) as ex:
+            print(f"HTTPS off ({ex or 'openssl failed'}): tablets over Wi-Fi get JPEG")
+    if ssl_ctx:
         async def ca(_):   # the tablet downloads and trusts this once
             return web.FileResponse(ca_crt, headers={
                 "Content-Type": "application/x-x509-ca-cert",
                 "Content-Disposition": 'attachment; filename="penguink-ca.crt"'})
         app.router.add_get("/ca.crt", ca)
 
+    async def probe(_):   # loads over https only once the tablet trusts the certificate
+        return web.Response(status=204, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
+    app.router.add_get("/probe", probe)
+
     print(f"desktop {desktop[2]}x{desktop[3]}+{desktop[0]}+{desktop[1]}")
     print(f"Penguink: region {region[2]}x{region[3]}+{region[0]}+{region[1]}, "
           f"streaming={'on' if stream else 'off'}, encoder={(('wayland/pipewire ' + (HUB.h264.element + '+jpeg' if HUB.h264 else 'jpeg')) if CAPTURE else make_encoder(70)[1]) if stream else '-'}")
     if mons:
         print("monitors: " + " | ".join(mons))
-    scheme = "https" if ssl_ctx else "http"
     for ip in lan_ips():
-        print(f"  Wi-Fi:  {scheme}://{ip}:{args.port}")
-    print(f"  USB (Android): adb reverse tcp:{args.port} tcp:{args.port}  ->  {scheme}://localhost:{args.port}")
-    if ssl_ctx:
-        print(f"  first time on a tablet: open {scheme}://<ip>:{args.port}/ca.crt (accept the warning), install it,"
-              f" then trust it (iPad: Settings > General > About > Certificate Trust Settings)")
-    elif CAPTURE and HUB.h264:
-        print("  note: tablets over Wi-Fi only decode H.264 over HTTPS; add --https (Android over adb works as is)")
-    web.run_app(app, host="0.0.0.0", port=args.port, print=None, ssl_context=ssl_ctx)
+        print(f"  Wi-Fi:  http://{ip}:{args.port}")
+    print(f"  USB (Android): adb reverse tcp:{args.port} tcp:{args.port}  ->  http://localhost:{args.port}")
+    if ssl_ctx and CAPTURE and HUB.h264:
+        print("  smooth video over Wi-Fi: the tablet page offers a one-time certificate setup, then switches to https by itself")
+    try:
+        asyncio.run(serve(app, args.port, ssl_ctx))
+    except KeyboardInterrupt:
+        pass
+
+
+async def serve(app, port, ssl_ctx):
+    """HTTP and HTTPS on one port: a TLS connection starts with a handshake record (0x16), plain
+    HTTP with a method name, so each accepted socket is peeked at and handed to aiohttp with or
+    without TLS. Old https:// bookmarks and home-screen icons keep working next to the http QR code."""
+    import signal
+    import ssl
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    loop = asyncio.get_running_loop()
+    stop = asyncio.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+    lsock = socket.create_server(("0.0.0.0", port), backlog=128)
+    lsock.setblocking(False)
+    pending = set()
+
+    async def hand_over(sock):
+        try:
+            ready = loop.create_future()
+            loop.add_reader(sock.fileno(), lambda: ready.done() or ready.set_result(None))
+            try:
+                await asyncio.wait_for(ready, 30)
+            finally:
+                loop.remove_reader(sock.fileno())
+            first = sock.recv(1, socket.MSG_PEEK)
+            if not first:
+                sock.close()
+                return
+            tls = ssl_ctx if ssl_ctx and first == b"\x16" else None
+            await loop.connect_accepted_socket(runner.server, sock, ssl=tls,
+                                               ssl_handshake_timeout=15 if tls else None)
+        except (OSError, asyncio.TimeoutError, ssl.SSLError):
+            sock.close()   # e.g. a tablet that doesn't trust the certificate yet
+
+    async def accept():
+        while True:
+            sock, _ = await loop.sock_accept(lsock)
+            t = asyncio.ensure_future(hand_over(sock))
+            pending.add(t)
+            t.add_done_callback(pending.discard)
+
+    acceptor = asyncio.ensure_future(accept())
+    try:
+        await stop.wait()
+    finally:
+        acceptor.cancel()
+        lsock.close()
+        await runner.cleanup()
 
 
 if __name__ == "__main__":

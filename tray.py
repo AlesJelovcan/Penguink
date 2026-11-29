@@ -19,7 +19,7 @@ from pathlib import Path
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QImage, QPainter, QPixmap
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QMenu,
+from PyQt6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QMenu,
                              QPlainTextEdit, QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent
@@ -35,13 +35,6 @@ def saved_args():
         return shlex.split(ARGS_FILE.read_text())
     except (OSError, ValueError):
         return []
-
-
-def set_saved_flag(flag, on):
-    """add or remove one flag in ~/.config/penguink/args, keeping the others"""
-    args = [a for a in saved_args() if a != flag] + ([flag] if on else [])
-    ARGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    ARGS_FILE.write_text(shlex.join(args) + "\n")
 
 
 class LogWindow(QWidget):
@@ -107,15 +100,6 @@ def qr_pixmap(text, size, dpr=1.0):
     return pm
 
 
-CERT_HELP = ("<b>First time on this tablet</b> (needed once for HTTPS):<br>"
-             "1. Scan, accept the browser's warning and allow the download.<br>"
-             "2. <b>iPad / iPhone:</b> Settings → <i>Profile Downloaded</i> → Install, then Settings → General → "
-             "About → Certificate Trust Settings → turn on <i>Penguink local CA</i>.<br>"
-             "&nbsp;&nbsp;&nbsp;<b>Android:</b> Settings → Security → Encryption &amp; credentials → "
-             "Install a certificate → CA certificate.<br>"
-             "3. Untick this box and scan the address code.")
-
-
 class ConnectWindow(QWidget):
     """Big QR code of the tablet address: scan it with the tablet's camera to open Penguink."""
     QR_SIZE = 320
@@ -144,10 +128,6 @@ class ConnectWindow(QWidget):
         f = self.url.font(); f.setPointSizeF(f.pointSizeF() * 1.2); self.url.setFont(f)
         self.pick = QComboBox()            # several network addresses: choose the tablet's network
         self.pick.currentIndexChanged.connect(self.update_qr)
-        self.cert = QCheckBox("First time on this tablet: install the security certificate")
-        self.cert.toggled.connect(self.update_qr)
-        self.help = QLabel(CERT_HELP)
-        self.help.setWordWrap(True)
         self.copy = QPushButton("Copy address")
         self.copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.current()))
         self.start = QPushButton("Start Penguink")
@@ -156,14 +136,13 @@ class ConnectWindow(QWidget):
         close.clicked.connect(self.close)
         btns = QHBoxLayout()
         btns.addWidget(self.copy); btns.addWidget(self.start); btns.addStretch(1); btns.addWidget(close)
-        for w in (self.head, self.sub, self.qr, self.url, self.pick, self.cert, self.help):
+        for w in (self.head, self.sub, self.qr, self.url, self.pick):
             lay.addWidget(w)
         lay.addLayout(btns)
         self.setFixedWidth(self.QR_SIZE + 140)
 
     def current(self):
-        base = self.pick.currentText()
-        return base + "/ca.crt" if self.cert.isChecked() and base.startswith("https:") else base
+        return self.pick.currentText()
 
     def refresh(self):
         """called when the server's state or addresses change"""
@@ -174,18 +153,12 @@ class ConnectWindow(QWidget):
             self.pick.addItems(urls)
             self.pick.blockSignals(False)
         self.pick.setVisible(len(urls) > 1)
-        https = bool(urls) and urls[0].startswith("https:")
-        self.cert.setVisible(https)
-        if not https:
-            self.cert.setChecked(False)
         self.start.setVisible(not self.tray.running())
         self.copy.setEnabled(bool(urls))
         self.update_qr()
 
     def update_qr(self):
         urls = self.tray.urls if self.tray.running() else []
-        cert = self.cert.isChecked() and self.cert.isVisible()
-        self.help.setVisible(cert)
         if not self.tray.running():
             self.head.setText("Penguink is not running")
             self.sub.setText("Start it, then scan the code with your tablet.")
@@ -197,7 +170,7 @@ class ConnectWindow(QWidget):
             self.qr.clear(); self.url.clear()
             return
         text = self.current()
-        self.head.setText("Install the certificate" if cert else "Scan with your tablet")
+        self.head.setText("Scan with your tablet")
         self.sub.setText("Open the camera on the tablet or phone and point it at the code."
                          + ("" if len(urls) < 2 else " Pick the address of the network the tablet is on."))
         pm = qr_pixmap(text, self.QR_SIZE - 20, self.devicePixelRatioF())
@@ -242,10 +215,6 @@ class Tray:
         self.a_toggle = self.menu.addAction("Start", self.toggle)
         self.menu.addAction("Start and choose screen to share…", lambda: self.restart(["--choose-screen"]))
         self.menu.addSeparator()
-        self.a_https = self.menu.addAction("Secure connection (HTTPS, for smooth video)")
-        self.a_https.setCheckable(True)
-        self.a_https.setChecked("--https" in saved_args())
-        self.a_https.toggled.connect(self.set_https)
         self.menu.addAction("Show log", self.show_log)
         self.a_auto = self.menu.addAction("Start at login")
         self.a_auto.setCheckable(True)
@@ -375,11 +344,6 @@ class Tray:
         self.log.show()
         self.log.raise_()
         self.log.activateWindow()
-
-    def set_https(self, on):
-        set_saved_flag("--https", on)
-        if self.running():
-            self.restart()
 
     @staticmethod
     def write_autostart():

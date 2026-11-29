@@ -7,6 +7,7 @@ Draw with your pen and watch your screen on the tablet. Nothing to install on th
 - 🖊️ **Pressure and tilt**, plus the eraser and pen button. It works in Krita, Blender, GIMP, Inkscape, Xournal++ and every other app.
 - 🖥️ **Your screen on the tablet**, smooth and with very little lag.
 - 🤏 **Pinch, drag and twist** to zoom, move and rotate the canvas with your fingers.
+- ✒️ **Pen side button** (like the S Pen's) as the eraser or any shortcut, held or toggled.
 - 🔘 **Shortcut buttons** for undo, brush size, eraser or any key you want. Place them on any edge.
 - ✋ **Palm rejection**. Tap with two fingers to undo, three to redo.
 - 📷 **Connect by QR code** over Wi-Fi, or over USB on Android.
