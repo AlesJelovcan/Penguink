@@ -1010,7 +1010,7 @@ target.addEventListener("pointerdown", ev => { try { target.setPointerCapture(ev
 // resting on a panel button, Safari stopped delivering the Pencil to the canvas, so holding a
 // button stopped drawing. A stroke starts anywhere outside the HUD/menus/panel, and once down
 // it keeps drawing even over them.
-const uiEls = ["hud", "panel", "pad", "padEdit", "bed"].map($);
+const uiEls = ["hud", "panel", "pad", "padEdit", "bed", "vidOffer", "tls"].map($);
 function overUI(x, y) {
   for (const el of uiEls) {
     const r = el.getBoundingClientRect();
@@ -1070,7 +1070,7 @@ for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"])
   document.addEventListener(t, stylusTouch, {capture: true, passive: true});
 // kill iOS/Android gestures, magnifier, context menu, double-tap zoom
 for (const t of ["touchstart","touchmove","gesturestart","contextmenu","dblclick"])
-  document.addEventListener(t, ev => { if (ev.target.closest && ev.target.closest("#hud,#panel,#bed,#padEdit")) return; ev.preventDefault(); }, {passive:false});
+  document.addEventListener(t, ev => { if (ev.target.closest && ev.target.closest("#hud,#panel,#bed,#padEdit,#vidOffer,#tls")) return; ev.preventDefault(); }, {passive:false});
 
 // ---------------- input debug overlay (⚙ → Show input debug): what the browser delivers
 const dbg = new Map();

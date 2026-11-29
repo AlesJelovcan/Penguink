@@ -39,7 +39,7 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from evdev import UInput, AbsInfo, ecodes as e
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 HERE = Path(__file__).resolve().parent
 if (HERE / "vendor").is_dir():  # the .deb bundles libraries Ubuntu doesn't package (mss)
     sys.path.insert(0, str(HERE / "vendor"))
